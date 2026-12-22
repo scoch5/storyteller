@@ -106,6 +106,35 @@ void main() {
     expect(Directory('${root.path}/stories/due').existsSync(), isFalse);
   });
 
+  test('lettore, genere ed età si aggiornano senza riscaricare', () async {
+    server.catalog = {
+      'stories': [story('uno', cover: false)],
+    };
+    server.files['/audio/uno.mp3'] = 'v1';
+    final lib = StoryLibrary(root);
+    await lib.sync(catalogUrl, client: server.client);
+
+    server.requests.clear();
+    server.catalog = {
+      'stories': [
+        {
+          ...story('uno', cover: false),
+          'reader': 'Valeria',
+          'genre': 'Avventura',
+          'ageMin': 3,
+        },
+      ],
+    };
+    final r = await lib.sync(catalogUrl, client: server.client);
+
+    expect(r.downloaded, 0);
+    expect(server.requests, ['/catalog.json']);
+    final reloaded = StoryLibrary(root);
+    await reloaded.load();
+    expect(reloaded.stories.single.info.toJson(),
+        {'reader': 'Valeria', 'genre': 'Avventura', 'ageMin': 3});
+  });
+
   test('se il download fallisce resta la versione precedente', () async {
     server.catalog = {
       'stories': [story('uno', cover: false)],

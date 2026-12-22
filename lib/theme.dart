@@ -12,6 +12,8 @@ abstract final class AppColors {
   static const playerBackground = Color(0xFF000000);
   static const playerButton = Color(0xFF1C1C1C);
   static const playerIcon = Color(0xFF8A8A8A);
+  static const playerText = Color(0xFF8A8A8A);
+  static const playerProgress = Color(0xFF6A6A6A);
 
   static const placeholders = [
     Color(0xFF5B5BD6),

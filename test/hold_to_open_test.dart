@@ -1,0 +1,41 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:storyteller/widgets/hold_to_open.dart';
+
+void main() {
+  testWidgets('conto alla rovescia lontano dal dito, poi si apre', (t) async {
+    var opened = 0;
+    await t.pumpWidget(MaterialApp(
+      home: Align(
+        alignment: Alignment.topRight,
+        child: HoldToOpen(
+          onOpen: () => opened++,
+          label: 'Area genitori',
+          child: const Icon(Icons.lock_outline),
+        ),
+      ),
+    ));
+    final lock = t.getRect(find.byType(HoldToOpen));
+
+    // Rilasciato prima del tempo: sparisce e non apre.
+    var finger = await t.startGesture(lock.center);
+    await t.pump(const Duration(milliseconds: 200));
+    await t.pump(const Duration(milliseconds: 1500));
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('Area genitori'), findsOneWidget);
+    expect(t.getRect(find.byType(CircularProgressIndicator)).overlaps(lock),
+        isFalse);
+    await finger.up();
+    await t.pumpAndSettle();
+    expect(find.text('Area genitori'), findsNothing);
+    expect(opened, 0);
+
+    finger = await t.startGesture(lock.center);
+    await t.pump(const Duration(milliseconds: 200));
+    await t.pump(const Duration(milliseconds: 3100));
+    await t.pump();
+    expect(opened, 1);
+    expect(find.text('Area genitori'), findsNothing);
+    await finger.up();
+  });
+}

@@ -1,0 +1,215 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:storyteller/app_state.dart';
+import 'package:storyteller/models/story.dart';
+import 'package:storyteller/screens/home_screen.dart';
+import 'package:storyteller/screens/search_screen.dart';
+import 'package:storyteller/screens/story_screen.dart';
+import 'package:storyteller/services/kiosk.dart';
+import 'package:storyteller/services/library.dart';
+import 'package:storyteller/services/listening_log.dart';
+import 'package:storyteller/services/settings.dart';
+import 'package:storyteller/services/story_player.dart';
+import 'package:storyteller/widgets/story_grid.dart';
+
+/// Annota soltanto da dove si chiede di partire.
+class FakePlayer extends ChangeNotifier implements StoryPlayer {
+  final starts = <Duration>[];
+  @override
+  Story? current;
+
+  @override
+  Future<void> play(Story story, {Duration from = Duration.zero}) async {
+    current = story;
+    starts.add(from);
+  }
+
+  @override
+  Future<void> stop() async => current = null;
+
+  @override
+  Stream<Never> get stateStream => const Stream.empty();
+  @override
+  Stream<Duration> get positionStream => const Stream.empty();
+  @override
+  Duration? get duration => null;
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class FakeLibrary extends StoryLibrary {
+  FakeLibrary(this.stories) : super(Directory('/non-esiste'));
+  @override
+  final List<Story> stories;
+}
+
+const longTitle = 'La lucciola che aveva paura del buio';
+const story = Story(
+  id: 'lucciola',
+  title: longTitle,
+  version: 1,
+  audioFile: 'a.mp3',
+  info: StoryInfo(
+    reader: 'Valeria',
+    genre: 'Buonanotte',
+    ageMin: 3,
+    ageMax: 6,
+    duration: Duration(seconds: 179),
+    abstract: 'Lilla è una lucciola con un segreto.',
+  ),
+);
+const other = Story(
+  id: 'altra',
+  title: 'Altra',
+  version: 1,
+  audioFile: 'b.mp3',
+  info: StoryInfo(duration: Duration(minutes: 8)),
+);
+
+void main() {
+  late AppState state;
+  late FakePlayer player;
+
+  Future<void> pump(WidgetTester t, Widget Function() home,
+      {Size size = const Size(390, 844)}) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = size;
+    addTearDown(t.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    player = FakePlayer();
+    state = AppState(
+      settings: Settings(prefs),
+      library: FakeLibrary(const [story, other]),
+      log: ListeningLog(prefs),
+      player: player,
+      kiosk: Kiosk(),
+    );
+    await t.pumpWidget(MaterialApp(home: home()));
+  }
+
+  testWidgets('mostra i dettagli e parte dall\'inizio', (t) async {
+    await pump(t, () => StoryScreen(state: state, story: story));
+    expect(find.text(longTitle), findsOneWidget);
+    expect(find.text('Lilla è una lucciola con un segreto.'), findsOneWidget);
+    expect(find.text('3 min  ·  3–6 anni  ·  Buonanotte'), findsOneWidget);
+    expect(find.text('Ricomincia da capo'), findsNothing);
+
+    await t.tap(find.text('Ascolta'));
+    expect(player.starts, [Duration.zero]);
+  });
+
+  testWidgets('storia interrotta: si continua o si ricomincia', (t) async {
+    await pump(t, () => StoryScreen(state: state, story: story));
+    const at = Duration(seconds: 75);
+    await state.log.saveProgress('lucciola', at, const Duration(seconds: 179));
+    await t.pump();
+
+    await t.tap(find.text('Continua da 1:15'));
+    await t.pumpAndSettle();
+    await player.stop();
+    t.state<NavigatorState>(find.byType(Navigator)).pop();
+    await t.pumpAndSettle();
+    await t.tap(find.text('Ricomincia da capo'));
+    expect(player.starts, [at, Duration.zero]);
+  });
+
+  testWidgets('i voti si escludono, "già ascoltata" è a parte', (t) async {
+    await pump(t, () => StoryScreen(state: state, story: story));
+    for (final label in ['Mi piace', 'Già ascoltata', 'Non mi piace']) {
+      await t.ensureVisible(find.text(label));
+      await t.pumpAndSettle();
+      await t.tap(find.text(label));
+      await t.pump();
+    }
+    expect(state.log.of('lucciola').vote, StoryVote.dislike);
+    expect(state.log.of('lucciola').heard, isTrue);
+  });
+
+  for (final size in const [
+    Size(320, 568),
+    Size(390, 844),
+    Size(844, 390),
+    Size(1024, 768),
+  ]) {
+    testWidgets('titoli interi e niente sbordi a $size', (t) async {
+      await pump(
+        t,
+        () => Scaffold(
+          body: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.all(24),
+                sliver: StoryGrid(state: state, stories: state.library.stories),
+              ),
+            ],
+          ),
+        ),
+        size: size,
+      );
+      final title = t.renderObject<RenderBox>(find.text(longTitle));
+      final card = t.renderObject<RenderBox>(find.byType(StoryCard).first);
+      final bottom = title.localToGlobal(Offset(0, title.size.height)).dy;
+      expect(bottom,
+          lessThan(card.localToGlobal(Offset(0, card.size.height)).dy));
+      expect(t.takeException(), isNull);
+
+      await state.log.saveProgress('lucciola', const Duration(minutes: 1),
+          const Duration(seconds: 179));
+      await t.tap(find.byType(StoryCard).first);
+      await t.pumpAndSettle();
+      expect(find.byType(StoryScreen), findsOneWidget);
+      expect(find.text('Continua da 1:00'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('lo scorrimento arriva ai bordi, sotto i margini di sistema',
+      (t) async {
+    const screen = Size(390, 844);
+    for (final home in <Widget Function()>[
+      () => HomeScreen(state: state),
+      () => SearchScreen(state: state),
+      () => StoryScreen(state: state, story: story),
+    ]) {
+      t.view.padding = const FakeViewPadding(top: 59, bottom: 34);
+      await pump(t, home);
+      final vertical = find.byWidgetPredicate((w) =>
+          w is Scrollable && w.axisDirection == AxisDirection.down);
+      expect(t.getRect(vertical.first), Offset.zero & screen);
+      // I pulsanti restano dentro i margini.
+      for (final e in find.byType(IconButton).evaluate()) {
+        expect(t.getRect(find.byWidget(e.widget)).top,
+            greaterThanOrEqualTo(59));
+      }
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('i pulsanti di ascolto stanno in basso', (t) async {
+    t.view.padding = const FakeViewPadding(top: 59, bottom: 34);
+    await pump(t, () => StoryScreen(state: state, story: story));
+    final button = t.getRect(find.text('Ascolta'));
+    expect(button.top, greaterThan(700));
+    expect(button.bottom, lessThan(844 - 34));
+  });
+
+  testWidgets('la ricerca filtra per durata e per preferite', (t) async {
+    await pump(t, () => SearchScreen(state: state), size: const Size(800, 1200));
+    expect(find.byType(StoryCard), findsNWidgets(2));
+    await t.tap(find.text('Più di 5 min'));
+    await t.pump();
+    expect(find.byType(StoryCard), findsOneWidget);
+    expect(find.text('Altra'), findsOneWidget);
+    await t.tap(find.text('Preferite'));
+    await t.pump();
+    expect(find.text('Nessuna storia trovata'), findsOneWidget);
+    await state.log.toggleVote('altra', StoryVote.like);
+    await t.pump();
+    expect(find.text('Altra'), findsOneWidget);
+  });
+}

@@ -28,7 +28,7 @@ class StorytellerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Storyteller',
+      title: 'Cantastorie',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       // Al primo avvio il genitore sceglie il PIN, poi configura il catalogo.

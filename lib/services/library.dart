@@ -102,7 +102,7 @@ class StoryLibrary extends ChangeNotifier {
         if (old != null &&
             old.version == entry.version &&
             File(absolute(old.audioFile)).existsSync()) {
-          next.add(old.copyWith(title: entry.title));
+          next.add(old.withDetails(title: entry.title, info: entry.info));
           continue;
         }
         try {
@@ -170,6 +170,7 @@ class StoryLibrary extends ChangeNotifier {
         version: entry.version,
         audioFile: p.join(finalDir, audioName),
         coverFile: coverName == null ? null : p.join(finalDir, coverName),
+        info: entry.info,
       );
     } catch (_) {
       await _deleteDir(tmpDir);

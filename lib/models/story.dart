@@ -1,5 +1,89 @@
 import 'dart:convert';
 
+/// Informazioni sulla storia mostrate nell'app e usate dalla ricerca.
+/// Sono tutte facoltative.
+class StoryInfo {
+  const StoryInfo({
+    this.reader,
+    this.genre,
+    this.ageMin,
+    this.ageMax,
+    this.duration,
+    this.abstract,
+  });
+
+  /// Chi legge la storia.
+  final String? reader;
+  final String? genre;
+
+  /// Età consigliata, estremi compresi. Un estremo assente vuol dire
+  /// "nessun limite" da quella parte.
+  final int? ageMin;
+  final int? ageMax;
+
+  final Duration? duration;
+
+  /// Due righe che aiutano a scegliere la storia.
+  final String? abstract;
+
+  /// Durata arrotondata al minuto (mai zero): è quella mostrata e filtrata.
+  int? get minutes {
+    final d = duration;
+    if (d == null) return null;
+    final rounded = (d.inSeconds / 60).round();
+    return rounded < 1 ? 1 : rounded;
+  }
+
+  /// "3–6 anni", "da 4 anni", "fino a 6 anni"; null se l'età non è indicata.
+  String? get ageLabel {
+    if (ageMin == null && ageMax == null) return null;
+    if (ageMax == null) return 'da $ageMin anni';
+    if (ageMin == null) return 'fino a $ageMax anni';
+    return ageMin == ageMax ? '$ageMin anni' : '$ageMin–$ageMax anni';
+  }
+
+  bool get hasAge => ageMin != null || ageMax != null;
+
+  bool suitsAge(int age) =>
+      hasAge && age >= (ageMin ?? 0) && age <= (ageMax ?? maxAge);
+
+  static const maxAge = 18;
+
+  Map<String, dynamic> toJson() => {
+        if (reader != null) 'reader': reader,
+        if (genre != null) 'genre': genre,
+        if (ageMin != null) 'ageMin': ageMin,
+        if (ageMax != null) 'ageMax': ageMax,
+        if (duration != null) 'duration': duration!.inSeconds,
+        if (abstract != null) 'abstract': abstract,
+      };
+
+  /// I valori non validi vengono ignorati: un errore qui non deve far
+  /// sparire la storia.
+  factory StoryInfo.fromJson(Map<String, dynamic> json) {
+    var ageMin = _age(json['ageMin']);
+    var ageMax = _age(json['ageMax']);
+    if (ageMin != null && ageMax != null && ageMin > ageMax) {
+      ageMin = ageMax = null;
+    }
+    final seconds = json['duration'];
+    return StoryInfo(
+      reader: _text(json['reader']),
+      genre: _text(json['genre']),
+      ageMin: ageMin,
+      ageMax: ageMax,
+      duration:
+          seconds is int && seconds > 0 ? Duration(seconds: seconds) : null,
+      abstract: _text(json['abstract']),
+    );
+  }
+
+  static String? _text(Object? v) =>
+      v is String && v.trim().isNotEmpty ? v.trim() : null;
+
+  static int? _age(Object? v) => v is int && v >= 0 && v <= maxAge ? v : null;
+}
+
 /// Una storia scaricata sul dispositivo.
 ///
 /// I percorsi sono relativi alla cartella documenti dell'app: su iOS il
@@ -11,6 +95,7 @@ class Story {
     required this.version,
     required this.audioFile,
     this.coverFile,
+    this.info = const StoryInfo(),
   });
 
   final String id;
@@ -18,13 +103,16 @@ class Story {
   final int version;
   final String audioFile;
   final String? coverFile;
+  final StoryInfo info;
 
-  Story copyWith({String? title}) => Story(
+  /// Stessi file, titolo e informazioni nuovi.
+  Story withDetails({required String title, required StoryInfo info}) => Story(
         id: id,
-        title: title ?? this.title,
+        title: title,
         version: version,
         audioFile: audioFile,
         coverFile: coverFile,
+        info: info,
       );
 
   Map<String, dynamic> toJson() => {
@@ -33,6 +121,7 @@ class Story {
         'version': version,
         'audioFile': audioFile,
         if (coverFile != null) 'coverFile': coverFile,
+        ...info.toJson(),
       };
 
   factory Story.fromJson(Map<String, dynamic> json) => Story(
@@ -41,6 +130,7 @@ class Story {
         version: json['version'] as int,
         audioFile: json['audioFile'] as String,
         coverFile: json['coverFile'] as String?,
+        info: StoryInfo.fromJson(json),
       );
 }
 
@@ -52,6 +142,7 @@ class CatalogEntry {
     required this.version,
     required this.audioUrl,
     this.coverUrl,
+    this.info = const StoryInfo(),
   });
 
   final String id;
@@ -59,6 +150,7 @@ class CatalogEntry {
   final int version;
   final Uri audioUrl;
   final Uri? coverUrl;
+  final StoryInfo info;
 
   /// Solo lettere minuscole, cifre, trattini e underscore: l'id diventa il
   /// nome di una cartella, quindi niente "../" o caratteri strani.
@@ -113,6 +205,7 @@ List<CatalogEntry> parseCatalog(String body, Uri catalogUrl) {
       coverUrl: cover is String && cover.isNotEmpty
           ? _resolve(catalogUrl, cover)
           : null,
+      info: StoryInfo.fromJson(item),
     ));
   }
   return entries;

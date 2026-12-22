@@ -1,10 +1,15 @@
-# Storyteller
+# Cantastorie
+
+Il progetto e il bundle id si chiamano ancora `storyteller`: cambiano solo il nome visibile e l'icona.
 
 App per far ascoltare storie audio ai bambini in autonomia. Flutter, iOS ora e Android poi.
 
-- **Schermata del bambino**: copertine grandi; si tocca e parte la storia.
-- **Durante l'ascolto**: schermo nero con tre pulsanti scuri (Stop, Play/Pausa, Avanti). Lo schermo si spegne da solo come sempre, l'audio continua.
-- **Area genitori**: lucchetto in alto a destra, da tenere premuto 3 secondi, poi PIN. Qui si scaricano le storie, si gestisce il blocco dell'app e si cambia il PIN.
+- **Schermata del bambino**: copertine grandi con titolo, durata e segni di voto e ascolto; si tocca e si apre la pagina della storia.
+- **Pagina della storia**: abstract, durata, età, genere, voto (mi piace / non mi piace), "già ascoltata" e pulsante per ascoltare. Se l'ascolto era stato interrotto si può continuare o ricominciare da capo.
+- **Durante l'ascolto**: schermo nero con titolo e lettore in cima, tre pulsanti scuri (Stop, Play/Pausa, Avanti) e linea di avanzamento con tempo trascorso e rimanente (si trascina per andare avanti o indietro; un semplice tocco non fa nulla). Lo schermo si spegne da solo come sempre, l'audio continua.
+- **Ricerca**: lente in alto a sinistra. Testo libero, più filtri per età, durata, lettore, genere e "Le mie storie" (preferite, da ascoltare, da finire, già ascoltate, non piaciute).
+- **Area genitori**: lucchetto in alto a destra, da tenere premuto 3 secondi (il conto alla rovescia appare al centro, dove il dito non lo copre), poi PIN. Qui si scaricano le storie, si gestisce il blocco dell'app e si cambia il PIN.
+- **Voti e ascolti** restano solo sul dispositivo. Una storia diventa "già ascoltata" quando arriva alla fine; il punto di ripresa si salva ogni 5 secondi e quando ci si ferma.
 - **Offline**: le storie si scaricano una volta e poi si ascoltano senza internet.
 
 ## Il catalogo online
@@ -25,10 +30,16 @@ Esempio in [`catalog-example/catalog.json`](catalog-example/catalog.json).
 | `title`   | sì | mostrato sotto la copertina |
 | `audio`   | sì | percorso relativo al catalogo oppure URL completo. `.mp3`, `.m4a`, `.aac`, `.wav` |
 | `cover`   | no | `.jpg`, `.png`, `.webp`, quadrata o verticale. Se manca, l'app usa un riquadro colorato con l'iniziale |
+| `reader`  | no | chi legge la storia: compare nel player e nella ricerca |
+| `genre`   | no | un solo genere, scritto sempre allo stesso modo (es. `Avventura`) |
+| `ageMin`, `ageMax` | no | età consigliata in anni, numeri interi da 0 a 18, estremi compresi. Se manca uno dei due, da quella parte non c'è limite |
+| `duration` | no | durata in secondi, numero intero. Nell'app diventa minuti arrotondati, usati anche dal filtro (meno di 3, da 3 a 5, più di 5) |
+| `abstract` | no | un paio di frasi che aiutano a scegliere la storia |
 | `version` | no | numero intero, parte da 1. **Aumentalo quando sostituisci l'audio o la copertina**, altrimenti l'app non li riscarica |
 
 Funzionamento dell'aggiornamento:
 
+- Titolo, lettore, genere, età, durata e abstract si aggiornano anche senza aumentare `version`.
 - L'ordine nel catalogo è l'ordine sullo schermo.
 - Le storie tolte dal catalogo vengono cancellate dal dispositivo.
 - Se un download fallisce resta la versione precedente.
@@ -80,10 +91,11 @@ lib/
   models/story.dart      Story (locale), CatalogEntry e lettura di catalog.json
   services/
     library.dart         storie sul dispositivo e sincronizzazione col catalogo
+    listening_log.dart   voti, storie già ascoltate, punto di ripresa
     story_player.dart    riproduzione (just_audio + just_audio_background)
     settings.dart        URL catalogo, opzioni, PIN (hash con salt)
     kiosk.dart           canale nativo per Accesso Guidato / blocco app
-  screens/               home, player, area genitori, PIN
+  screens/               home, ricerca, pagina della storia, player, area genitori, PIN
   widgets/               tastierino PIN, copertina, pulsante "tieni premuto"
 ios/Runner/AppDelegate.swift      canale nativo iOS (Accesso Guidato)
 android/.../MainActivity.kt       canale nativo Android (startLockTask)
@@ -95,5 +107,4 @@ Material viene dal pacchetto `material_ui`: da Flutter 3.47 `package:flutter/mat
 
 - Timer di spegnimento ("fermati tra 20 minuti").
 - Limite di volume.
-- Ripresa dal punto in cui ci si era fermati.
 - Pubblicazione sugli store: categoria Kids (niente link esterni né tracciamento, gate genitori già presente), privacy policy, icona e nome definitivi.

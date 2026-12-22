@@ -175,7 +175,7 @@ class _ParentScreenState extends State<ParentScreen>
             builder: (context, _) => SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Alla fine passa alla storia successiva'),
-              subtitle: const Text('Spento: a fine storia si torna all\'elenco'),
+              subtitle: const Text('Spento: a fine storia si torna alla sua pagina'),
               value: settings.autoplayNext,
               onChanged: settings.setAutoplayNext,
             ),

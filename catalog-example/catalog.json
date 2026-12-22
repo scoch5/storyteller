@@ -5,14 +5,26 @@
       "title": "I tre porcellini",
       "audio": "audio/tre-porcellini.mp3",
       "cover": "covers/tre-porcellini.jpg",
-      "version": 1
+      "version": 1,
+      "reader": "Valeria",
+      "genre": "Fiaba classica",
+      "ageMin": 3,
+      "ageMax": 6,
+      "duration": 186,
+      "abstract": "Tre fratelli costruiscono tre case. Poi arriva il lupo, e comincia a soffiare."
     },
     {
       "id": "cappuccetto-rosso",
       "title": "Cappuccetto Rosso",
       "audio": "audio/cappuccetto-rosso.mp3",
       "cover": "covers/cappuccetto-rosso.jpg",
-      "version": 1
+      "version": 1,
+      "reader": "Marco",
+      "genre": "Fiaba classica",
+      "ageMin": 4,
+      "ageMax": 8,
+      "duration": 222,
+      "abstract": "Una torta per la nonna, un sentiero da seguire e un lupo che dà strani consigli."
     }
   ]
 }

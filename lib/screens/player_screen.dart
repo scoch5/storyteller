@@ -2,9 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../app_state.dart';
+import '../models/story.dart';
 import '../theme.dart';
+import '../widgets/playback_progress.dart';
 
-/// Durante l'ascolto: schermo nero e tre pulsanti grandi e scuri.
+/// Durante l'ascolto: schermo nero, titolo, tre pulsanti grandi e scuri
+/// e avanzamento, tutto in grigio per non attirare lo sguardo.
 /// Lo schermo si spegne da solo come al solito, l'audio continua.
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key, required this.state});
@@ -28,7 +31,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.dispose();
   }
 
-  /// A fine storia (o dopo Stop) si torna all'elenco.
+  /// A fine storia (o dopo Stop) si torna alla pagina della storia.
   void _onPlayerChanged() {
     if (widget.state.player.current == null && mounted) {
       Navigator.of(context).maybePop();
@@ -51,13 +54,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               const SizedBox(height: 24),
               ListenableBuilder(
                 listenable: player,
-                builder: (context, _) => Text(
-                  player.current?.title ?? '',
-                  style: const TextStyle(
-                    color: AppColors.playerButton,
-                    fontSize: 18,
-                  ),
-                ),
+                builder: (context, _) => _StoryHeading(story: player.current),
               ),
               const Spacer(),
               StreamBuilder<PlayerState>(
@@ -92,7 +89,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 },
               ),
               const Spacer(),
-              _ProgressLine(state: widget.state),
+              StreamBuilder<Duration>(
+                stream: player.positionStream,
+                builder: (context, snapshot) => PlaybackProgress(
+                  key: ValueKey(player.current?.id),
+                  position: snapshot.data ?? Duration.zero,
+                  total: player.duration ?? Duration.zero,
+                  onSeek: player.seek,
+                ),
+              ),
               const SizedBox(height: 24),
             ],
           ),
@@ -137,29 +142,45 @@ class _PlayerButton extends StatelessWidget {
   }
 }
 
-/// Barra di avanzamento sottilissima e quasi invisibile.
-class _ProgressLine extends StatelessWidget {
-  const _ProgressLine({required this.state});
+/// Titolo della storia e chi la legge.
+class _StoryHeading extends StatelessWidget {
+  const _StoryHeading({required this.story});
 
-  final AppState state;
+  final Story? story;
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<Duration>(
-      stream: state.player.positionStream,
-      builder: (context, snapshot) {
-        final total = state.player.duration?.inMilliseconds ?? 0;
-        final pos = snapshot.data?.inMilliseconds ?? 0;
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 48),
-          child: LinearProgressIndicator(
-            value: total > 0 ? (pos / total).clamp(0.0, 1.0) : 0,
-            minHeight: 3,
-            color: AppColors.playerButton,
-            backgroundColor: const Color(0xFF0A0A0A),
+    final reader = story?.info.reader;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      child: Column(
+        children: [
+          Text(
+            story?.title ?? '',
+            textAlign: TextAlign.center,
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppColors.playerText,
+              fontSize: 24,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        );
-      },
+          if (reader != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Legge $reader',
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.playerText,
+                fontSize: 17,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

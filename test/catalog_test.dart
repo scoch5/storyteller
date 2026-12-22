@@ -60,6 +60,49 @@ void main() {
     expect(entries.single.title, 'Buona');
   });
 
+  test('legge le informazioni facoltative e ignora i valori sbagliati', () {
+    final entries = parseCatalog(
+      jsonEncode({
+        'stories': [
+          {
+            'id': 'completa',
+            'title': 'A',
+            'audio': 'a.mp3',
+            'reader': ' Valeria ',
+            'genre': 'Avventura',
+            'ageMin': 3,
+            'ageMax': 6,
+            'duration': 186,
+            'abstract': ' Due righe. ',
+          },
+          {
+            'id': 'sbagliata',
+            'title': 'B',
+            'audio': 'b.mp3',
+            'reader': 5,
+            'genre': ' ',
+            'ageMin': 8,
+            'ageMax': 4,
+            'duration': '3:06',
+            'abstract': '',
+          },
+        ],
+      }),
+      base,
+    );
+
+    expect(entries, hasLength(2));
+    expect(entries[0].info.toJson(), {
+      'reader': 'Valeria',
+      'genre': 'Avventura',
+      'ageMin': 3,
+      'ageMax': 6,
+      'duration': 186,
+      'abstract': 'Due righe.',
+    });
+    expect(entries[1].info.toJson(), isEmpty);
+  });
+
   test('errore chiaro se il catalogo è rotto', () {
     expect(() => parseCatalog('{non json', base),
         throwsA(isA<CatalogFormatException>()));

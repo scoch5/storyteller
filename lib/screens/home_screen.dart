@@ -1,13 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
-import '../models/story.dart';
 import '../theme.dart';
 import '../widgets/hold_to_open.dart';
-import '../widgets/story_cover.dart';
+import '../widgets/story_grid.dart';
 import 'parent_screen.dart';
 import 'pin_gate_screen.dart';
-import 'player_screen.dart';
+import 'search_screen.dart';
 
 /// Schermata del bambino: le copertine grandi delle storie.
 class HomeScreen extends StatelessWidget {
@@ -15,10 +14,9 @@ class HomeScreen extends StatelessWidget {
 
   final AppState state;
 
-  void _openStory(BuildContext context, Story story) {
-    state.player.play(story);
+  void _openSearch(BuildContext context) {
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => PlayerScreen(state: state),
+      builder: (_) => SearchScreen(state: state),
     ));
   }
 
@@ -34,10 +32,15 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Le copertine scorrono fino ai bordi: i margini di sistema spostano solo
+    // i pulsanti e l'inizio e la fine della lista.
+    final inset = MediaQuery.paddingOf(context);
     return PopScope(
       canPop: false, // il tasto indietro di Android non chiude l'app
       child: Scaffold(
         body: SafeArea(
+          top: false,
+          bottom: false,
           child: Stack(
             children: [
               ListenableBuilder(
@@ -45,29 +48,45 @@ class HomeScreen extends StatelessWidget {
                 builder: (context, _) {
                   final stories = state.library.stories;
                   if (stories.isEmpty) return const _EmptyLibrary();
-                  return GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(24, 72, 24, 24),
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 280,
-                      mainAxisSpacing: 24,
-                      crossAxisSpacing: 24,
-                      childAspectRatio: 0.8,
-                    ),
-                    itemCount: stories.length,
-                    itemBuilder: (context, i) => _StoryCard(
-                      state: state,
-                      story: stories[i],
-                      onTap: () => _openStory(context, stories[i]),
-                    ),
+                  return Stack(
+                    children: [
+                      CustomScrollView(
+                        slivers: [
+                          SliverPadding(
+                            padding: EdgeInsets.fromLTRB(
+                                24, 72 + inset.top, 24, 24 + inset.bottom),
+                            sliver: StoryGrid(state: state, stories: stories),
+                          ),
+                        ],
+                      ),
+                      Positioned(
+                        top: 8 + inset.top,
+                        left: 16,
+                        child: IconButton.filled(
+                          tooltip: 'Cerca una storia',
+                          iconSize: 30,
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size(56, 56),
+                            backgroundColor: AppColors.card,
+                            foregroundColor: AppColors.accent,
+                            // Si stacca dalle schede che le passano sotto.
+                            elevation: 8,
+                            shadowColor: Colors.black,
+                          ),
+                          onPressed: () => _openSearch(context),
+                          icon: const Icon(Icons.search_rounded),
+                        ),
+                      ),
+                    ],
                   );
                 },
               ),
               Positioned(
-                top: 8,
+                top: 8 + inset.top,
                 right: 8,
                 child: HoldToOpen(
                   onOpen: () => _openParentArea(context),
+                  label: 'Area genitori',
                   child: const Icon(
                     Icons.lock_outline,
                     color: Colors.white24,
@@ -77,52 +96,6 @@ class HomeScreen extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StoryCard extends StatelessWidget {
-  const _StoryCard({
-    required this.state,
-    required this.story,
-    required this.onTap,
-  });
-
-  final AppState state;
-  final Story story;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.card,
-      borderRadius: BorderRadius.circular(28),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: StoryCover(library: state.library, story: story)),
-            Container(
-              height: 72, // spazio fisso per due righe: copertine allineate
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(
-                story.title,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text,
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );
