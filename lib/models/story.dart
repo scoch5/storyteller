@@ -11,6 +11,8 @@ class StoryInfo {
     this.duration,
     this.abstract,
     this.text,
+    this.parentNote,
+    this.questions = const [],
   });
 
   /// Chi legge la storia.
@@ -29,6 +31,12 @@ class StoryInfo {
 
   /// Testo da leggere; i paragrafi sono separati da una riga vuota.
   final String? text;
+
+  /// Quello che un genitore può voler sapere prima: temi delicati, paure.
+  final String? parentNote;
+
+  /// Domande che un grande legge ad alta voce alla fine della storia.
+  final List<String> questions;
 
   List<String> get paragraphs => [
         for (final p in (text ?? '').split(RegExp(r'\n\s*\n')))
@@ -66,6 +74,8 @@ class StoryInfo {
         if (duration != null) 'duration': duration!.inSeconds,
         if (abstract != null) 'abstract': abstract,
         if (text != null) 'text': text,
+        if (parentNote != null) 'parentNote': parentNote,
+        if (questions.isNotEmpty) 'questions': questions,
       };
 
   /// I valori non validi vengono ignorati: un errore qui non deve far
@@ -77,6 +87,7 @@ class StoryInfo {
       ageMin = ageMax = null;
     }
     final seconds = json['duration'];
+    final questions = json['questions'];
     return StoryInfo(
       reader: _text(json['reader']),
       genre: _text(json['genre']),
@@ -86,6 +97,11 @@ class StoryInfo {
           seconds is int && seconds > 0 ? Duration(seconds: seconds) : null,
       abstract: _text(json['abstract']),
       text: _text(json['text']),
+      parentNote: _text(json['parentNote']),
+      questions: [
+        if (questions is List)
+          for (final q in questions) ?_text(q),
+      ],
     );
   }
 

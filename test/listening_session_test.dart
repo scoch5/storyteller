@@ -15,32 +15,49 @@ void main() {
   });
 
   test('senza sessione nessun limite', () {
-    expect(s.listened('a', sec * 9999, sec), isTrue);
+    s.listened('a', sec * 9999);
     s.finished('a');
     expect(s.allows('a'), isTrue);
     expect(s.label, isNull);
   });
 
-  test('minuti: la storia in corso finisce, poi basta', () async {
+  test('minuti: la storia in corso si può finire, poi basta', () async {
     await s.start(SessionKind.minutes, 10);
     expect(s.label, 'Ancora 10 min');
-    expect(s.listened('a', sec * 570, sec * 90), isTrue);
+    s.listened('a', sec * 570);
     expect(s.label, 'Ancora 1 min');
-    expect(s.listened('a', sec * 30, sec * 60), isTrue);
+    s.listened('b', sec * 30);
     expect(s.over, isTrue);
+    // Uscendo con la X, o chiudendo l'app, si può riprendere solo quella.
     expect(s.allows('a'), isFalse);
-    // Restavano 60 secondi: anche tornando indietro non se ne guadagnano.
-    expect(s.listened('a', sec * 58, sec * 500), isTrue);
-    expect(s.listened('a', sec * 10, sec * 490), isFalse);
+    expect(s.allows('b'), isTrue);
+    expect(s.canRestart('b'), isFalse);
+    expect(ListeningSession(prefs).allows('b'), isTrue);
+    s.finished('b');
+    expect(s.allows('b'), isFalse);
+    expect(ListeningSession(prefs).allows('b'), isFalse);
+  });
+
+  test('a minuti finiti si torna indietro solo di poco', () async {
+    await s.start(SessionKind.minutes, 1);
+    expect(s.seek(sec * 300, Duration.zero), Duration.zero);
+    s.listened('a', sec * 60);
+    expect(s.seek(sec * 300, sec * 400), sec * 400);
+    expect(s.seek(sec * 300, sec * 210), sec * 210);
+    expect(s.seek(sec * 210, Duration.zero), sec * 180);
+    expect(s.seek(sec * 200, sec * 100), sec * 200);
+    await s.start(SessionKind.minutes, 1);
+    s.listened('a', sec * 60);
+    expect(s.seek(sec * 300, sec * 200), sec * 200);
   });
 
   test('storie: contano dopo 30 secondi e si possono riprendere', () async {
     await s.start(SessionKind.stories, 2);
-    s.listened('a', sec * 20, sec * 100);
+    s.listened('a', sec * 20);
     expect(s.label, 'Ancora 2 storie');
-    s.listened('b', sec * 31, sec * 100);
+    s.listened('b', sec * 31);
     expect(s.label, 'Ancora 1 storia');
-    s.listened('c', sec * 31, sec * 100);
+    s.listened('c', sec * 31);
     expect(s.over, isTrue);
     expect(s.allows('a'), isFalse);
     expect(s.allows('b'), isTrue);
@@ -59,7 +76,7 @@ void main() {
   test('resta dopo la chiusura dell\'app; dati rovinati = nessun limite',
       () async {
     await s.start(SessionKind.stories, 1);
-    s.listened('a', sec * 31, sec * 100);
+    s.listened('a', sec * 31);
     var again = ListeningSession(prefs);
     expect(again.over, isTrue);
     expect(again.allows('a'), isTrue);

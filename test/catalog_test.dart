@@ -75,6 +75,8 @@ void main() {
             'duration': 186,
             'abstract': ' Due righe. ',
             'text': ' Uno.\n\nDue. \n',
+            'parentNote': ' C’è un lupo. ',
+            'questions': [' Perché? ', '', 3, 'E tu?'],
           },
           {
             'id': 'sbagliata',
@@ -87,6 +89,7 @@ void main() {
             'duration': '3:06',
             'abstract': '',
             'text': 3,
+            'questions': 'Perché?',
           },
         ],
       }),
@@ -102,6 +105,8 @@ void main() {
       'duration': 186,
       'abstract': 'Due righe.',
       'text': 'Uno.\n\nDue.',
+      'parentNote': 'C’è un lupo.',
+      'questions': ['Perché?', 'E tu?'],
     });
     expect(entries[1].info.toJson(), isEmpty);
   });

@@ -45,4 +45,40 @@ void main() {
     await t.pump();
     expect(find.text('Tieni premuto'), findsNothing);
   });
+
+  testWidgets('la spiegazione si chiude toccando fuori, il lucchetto resta '
+      'attivo', (t) async {
+    var opened = 0;
+    await t.pumpWidget(MaterialApp(
+      home: Align(
+        alignment: Alignment.topRight,
+        child: HoldToOpen(
+          onOpen: () => opened++,
+          label: 'Area genitori',
+          hint: 'Tieni premuto',
+          child: const Icon(Icons.lock_outline),
+        ),
+      ),
+    ));
+    final lock = t.getCenter(find.byType(HoldToOpen));
+
+    await t.tapAt(lock);
+    await t.pump();
+    expect(find.text('Tieni premuto'), findsOneWidget);
+    await t.tapAt(const Offset(100, 400));
+    await t.pump();
+    expect(find.text('Tieni premuto'), findsNothing);
+
+    // Dopo aver letto la spiegazione si può tenere premuto subito.
+    await t.tapAt(lock);
+    await t.pump();
+    final finger = await t.startGesture(lock);
+    await t.pump(const Duration(milliseconds: 200));
+    await t.pump(const Duration(milliseconds: 3100));
+    await t.pump();
+    expect(opened, 1);
+    await finger.up();
+    await t.pump();
+    expect(find.text('Tieni premuto'), findsNothing);
+  });
 }

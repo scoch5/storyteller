@@ -9,7 +9,9 @@ enum SessionKind { minutes, stories }
 /// minuti o di storie. Senza sessione non c'è limite.
 ///
 /// - Minuti: conta solo il tempo di ascolto. Quando finiscono, la storia in
-///   corso arriva alla fine.
+///   corso resta aperta finché non arriva alla fine, anche se si esce e si
+///   riprende. Si può tornare indietro al massimo di [rewind] in tutto, così
+///   non diventa un ascolto senza limite.
 /// - Storie: una storia conta dopo [tryout], così si può cambiare idea. Se è
 ///   già contata si può interrompere e riprendere finché non finisce.
 class ListeningSession extends ChangeNotifier {
@@ -19,6 +21,7 @@ class ListeningSession extends ChangeNotifier {
 
   static const _key = 'session';
   static const tryout = Duration(seconds: 30);
+  static const rewind = Duration(minutes: 2);
 
   final SharedPreferences _prefs;
 
@@ -27,12 +30,13 @@ class ListeningSession extends ChangeNotifier {
   Duration _listened = Duration.zero;
   int _stories = 0;
 
-  /// Storie già contate e non ancora finite.
+  /// Storie che si possono finire anche a sessione conclusa: quelle già
+  /// contate, o quella in corso allo scadere dei minuti.
   final _open = <String>{};
   final _tried = <String, Duration>{};
 
-  /// Tempo che resta alla storia in corso dopo la fine dei minuti.
-  Duration? _grace;
+  /// Di quanto si può ancora tornare indietro dopo la fine dei minuti.
+  Duration _rewind = rewind;
 
   SessionKind? get kind => _kind;
   int get amount => _amount;
@@ -58,6 +62,20 @@ class ListeningSession extends ChangeNotifier {
 
   bool allows(String storyId) => !over || _open.contains(storyId);
 
+  bool get _lastStory => over && _kind == SessionKind.minutes;
+
+  /// Ricominciare da capo la storia in corso allo scadere dei minuti
+  /// vorrebbe dire riascoltarla tutta.
+  bool canRestart(String storyId) => allows(storyId) && !_lastStory;
+
+  /// Il punto dove si può davvero saltare, partendo da [from].
+  Duration seek(Duration from, Duration to) {
+    if (!_lastStory || to >= from) return to;
+    final back = from - to < _rewind ? from - to : _rewind;
+    _rewind -= back;
+    return from - back;
+  }
+
   Future<void> start(SessionKind kind, int amount) {
     _reset();
     _kind = kind;
@@ -78,42 +96,38 @@ class ListeningSession extends ChangeNotifier {
     _stories = 0;
     _open.clear();
     _tried.clear();
-    _grace = null;
+    _rewind = rewind;
   }
 
-  /// Aggiunge il tempo appena ascoltato; [left] è quanto manca alla fine della
-  /// storia. Torna false quando bisogna fermarsi.
-  bool listened(String storyId, Duration time, Duration left) {
+  /// Aggiunge il tempo appena ascoltato. Non ferma mai la storia in corso.
+  void listened(String storyId, Duration time) {
     switch (_kind) {
       case null:
-        return true;
+        return;
       case SessionKind.minutes:
-        if (over) {
-          // Trascinando indietro la linea non si guadagna altro tempo.
-          _grace = (_grace ?? Duration.zero) - time;
-          return _grace! > Duration.zero;
-        }
+        if (over) return;
         final before = label;
         _listened += time;
         if (over) {
-          _grace = left + const Duration(seconds: 3);
+          _open.add(storyId);
           save();
         } else if (label != before) {
           notifyListeners();
         }
       case SessionKind.stories:
-        if (_open.contains(storyId)) return true;
+        if (_open.contains(storyId)) return;
         final tried = (_tried[storyId] ?? Duration.zero) + time;
         _tried[storyId] = tried;
         if (tried >= tryout) _count(storyId);
     }
-    return true;
   }
 
   /// La storia è arrivata alla fine: per riascoltarla se ne conta un'altra.
   void finished(String storyId) {
-    if (_kind != SessionKind.stories) return;
-    if (!_open.contains(storyId)) _count(storyId);
+    if (!active) return;
+    if (_kind == SessionKind.stories && !_open.contains(storyId)) {
+      _count(storyId);
+    }
     _open.remove(storyId);
     save();
   }

@@ -24,10 +24,13 @@ class FakePlayer extends ChangeNotifier implements StoryPlayer {
   final starts = <Duration>[];
   @override
   Story? current;
+  @override
+  String? ended;
 
   @override
   Future<void> play(Story story, {Duration from = Duration.zero}) async {
     current = story;
+    ended = null;
     starts.add(from);
     notifyListeners();
   }
@@ -69,6 +72,8 @@ const story = Story(
     duration: Duration(seconds: 179),
     abstract: 'Lilla è una lucciola con un segreto.',
     text: 'C’era una volta una lucciola.\n\nSi chiamava Lilla.',
+    parentNote: 'Parla della paura del buio.',
+    questions: ['Tu che cosa fai quando è buio?', 'Perché è volata fuori?'],
   ),
 );
 const other = Story(
@@ -277,10 +282,11 @@ void main() {
     expect(find.text('Ancora 1 storia'), findsOneWidget);
     state.session.finished('altra');
     await t.pump();
-    expect(find.text('Sessione finita'), findsOneWidget);
+    expect(find.text('Per ora le storie riposano'), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
     expect(find.text('Ascolta'), findsNothing);
 
-    await t.tap(find.text('Chiedi a un grande'));
+    await t.tap(find.text('Nuova sessione (serve il PIN)'));
     await t.pumpAndSettle();
     expect(player.starts, isEmpty);
     expect(find.text('Avvia una nuova sessione'), findsNothing);
@@ -387,7 +393,7 @@ void main() {
     state.session.finished('altra');
     await t.pump();
     for (final gone in [
-      'Ascolta', 'Da capo', 'Chiedi a un grande', 'Sessione finita', //
+      'Ascolta', 'Da capo', 'Per ora le storie riposano', //
       'Legge Valeria', 'Già ascoltata',
     ]) {
       expect(find.text(gone), findsNothing);
@@ -404,6 +410,78 @@ void main() {
     expect(find.text('Durata'), findsNothing);
     expect(find.text('Chi legge'), findsNothing);
     expect(find.text('3 min'), findsNothing);
+  });
+
+  testWidgets('finita la storia compaiono le domande, uscendo prima no',
+      (t) async {
+    await pump(t, () => StoryScreen(state: state, story: story),
+        size: const Size(320, 568));
+    await t.tap(find.text('Ascolta'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Esci'));
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+
+    await t.tap(find.text('Ascolta'));
+    await t.pumpAndSettle();
+    player.ended = story.id;
+    await player.stop();
+    await t.pumpAndSettle();
+    expect(find.text('Parlatene insieme'), findsOneWidget);
+    expect(find.text('Tu che cosa fai quando è buio?'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.tap(find.text('Chiudi'));
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(StoryScreen), findsOneWidget);
+  });
+
+  testWidgets('senza domande la storia finisce e basta', (t) async {
+    await pump(t, () => StoryScreen(state: state, story: other));
+    await t.tap(find.text('Ascolta'));
+    await t.pumpAndSettle();
+    player.ended = other.id;
+    await player.stop();
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Per i grandi'), findsNothing);
+  });
+
+  testWidgets('in lettura le domande sono dopo il testo', (t) async {
+    await pump(t, () => ReadingScreen(state: state, story: story));
+    expect(t.getTopLeft(find.text('Parlatene insieme')).dy,
+        greaterThan(t.getBottomLeft(find.text('Si chiamava Lilla.')).dy));
+    expect(find.text('Perché è volata fuori?'), findsOneWidget);
+  });
+
+  testWidgets('nota e domande per i grandi si aprono con un tocco', (t) async {
+    await pump(t, () => StoryScreen(state: state, story: story));
+    expect(find.text('Parla della paura del buio.'), findsNothing);
+    await t.ensureVisible(find.text('Per i grandi'));
+    await t.pumpAndSettle();
+    await t.drag(find.byType(SingleChildScrollView), const Offset(0, -800));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Per i grandi'));
+    await t.pumpAndSettle();
+    expect(find.text('Parla della paura del buio.'), findsOneWidget);
+    expect(find.text('Perché è volata fuori?'), findsOneWidget);
+  });
+
+  testWidgets('a sessione finita riposano tutte tranne quella da finire',
+      (t) async {
+    await pump(t, () => HomeScreen(state: state));
+    expect(find.byIcon(Icons.bedtime_rounded), findsNothing);
+    await state.session.start(SessionKind.minutes, 1);
+    state.session.listened('lucciola', const Duration(minutes: 1));
+    await state.log.saveProgress('lucciola', const Duration(seconds: 75),
+        const Duration(seconds: 179));
+    await t.pump();
+    expect(find.text('Le storie riposano'), findsOneWidget);
+    expect(find.byIcon(Icons.bedtime_rounded), findsOneWidget);
+    await t.tap(find.text(longTitle));
+    await t.pumpAndSettle();
+    expect(find.text('Continua da 1:15'), findsOneWidget);
+    expect(find.text('Da capo'), findsNothing);
   });
 
   testWidgets('la ricerca filtra per durata e per preferite', (t) async {

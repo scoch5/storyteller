@@ -51,6 +51,9 @@ class ListeningLog extends ChangeNotifier {
   /// ha comunque sentito tutto.
   static const tail = Duration(seconds: 10);
 
+  static bool atEnd(Duration position, Duration total) =>
+      total > tail * 2 && position >= total - tail;
+
   final SharedPreferences _prefs;
   final _notes = <String, StoryNote>{};
 
@@ -80,7 +83,7 @@ class ListeningLog extends ChangeNotifier {
   /// Ricorda a che punto è l'ascolto. Vicino alla fine la storia diventa
   /// "già ascoltata" e la prossima volta riparte dall'inizio.
   Future<void> saveProgress(String storyId, Duration position, Duration total) {
-    if (total > tail * 2 && position >= total - tail) return finished(storyId);
+    if (atEnd(position, total)) return finished(storyId);
     final old = of(storyId);
     return _set(
       storyId,

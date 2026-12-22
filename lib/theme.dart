@@ -8,6 +8,10 @@ abstract final class AppColors {
   static const text = Color(0xFFF5F1E6);
   static const textDim = Color(0xFF9A96B8);
 
+  /// Dietro a ogni finestra: quasi opaco, così le copertine non si confondono
+  /// con il testo.
+  static const backdrop = Color(0xD9060512);
+
   /// Player: nero puro e pulsanti scuri, per non attirare lo sguardo.
   static const playerBackground = Color(0xFF000000);
   static const playerButton = Color(0xFF1C1C1C);
@@ -35,5 +39,6 @@ ThemeData buildTheme() {
     colorScheme: scheme,
     scaffoldBackgroundColor: AppColors.background,
     useMaterial3: true,
+    dialogTheme: const DialogThemeData(barrierColor: AppColors.backdrop),
   );
 }

@@ -27,7 +27,7 @@ class SessionPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = state.session.label;
+    final label = _title(state.session);
     if (label == null || !state.settings.mode.canListen) {
       return const SizedBox.shrink();
     }
@@ -59,7 +59,7 @@ class SessionPill extends StatelessWidget {
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.card,
         scrollable: true,
-        title: Text(session.label ?? ''),
+        title: Text(_title(session) ?? ''),
         content: Text(
           '${_meaning(session, state.settings.mode)}\n\n'
           'Per aggiungere ascolto o togliere il limite serve un grande: '
@@ -89,9 +89,13 @@ class SessionPill extends StatelessWidget {
     textStyle: WidgetStateProperty.all(const TextStyle(fontSize: 18)),
   );
 
+  /// Al bambino la fine si dice con calma; "Sessione finita" resta ai grandi.
+  static String? _title(ListeningSession session) =>
+      session.active && session.over ? 'Le storie riposano' : session.label;
+
   static String _meaning(ListeningSession session, StoryMode mode) {
     if (session.over) {
-      const over = 'L’ascolto di questa sessione è finito.';
+      const over = 'Per ora l’ascolto è finito.';
       return mode.canRead ? '$over Le storie si possono ancora leggere.' : over;
     }
     if (session.kind == SessionKind.minutes) {

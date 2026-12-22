@@ -32,6 +32,10 @@ class StoryPlayer extends ChangeNotifier {
   bool _loaded = false;
 
   Story? _current;
+  String? _ended;
+
+  /// L'id dell'ultima storia, se è stata ascoltata fino alla fine.
+  String? get ended => _ended;
 
   /// La storia in corso; null quando la riproduzione è ferma.
   Story? get current => _current;
@@ -46,6 +50,7 @@ class StoryPlayer extends ChangeNotifier {
   Future<void> play(Story story, {Duration from = Duration.zero}) async {
     if (!_session.allows(story.id)) return stop();
     _saveProgress();
+    _ended = null;
     _loaded = false;
     _current = story;
     notifyListeners();
@@ -83,12 +88,22 @@ class StoryPlayer extends ChangeNotifier {
   /// Salta a un punto della storia in corso.
   Future<void> seek(Duration to) async {
     if (!_loaded) return;
-    await _player.seek(to);
+    await _player.seek(_session.seek(_player.position, to));
     _saveProgress();
   }
 
   Future<void> stop() async {
     _saveProgress();
+    final story = _current;
+    final total = _player.duration;
+    // Chi esce sulla musica finale ha comunque sentito tutto.
+    if (_loaded &&
+        story != null &&
+        total != null &&
+        ListeningLog.atEnd(_player.position, total)) {
+      _ended = story.id;
+      _session.finished(story.id);
+    }
     _loaded = false;
     await _player.stop();
     _current = null;
@@ -108,10 +123,7 @@ class StoryPlayer extends ChangeNotifier {
     _clock
       ..reset()
       ..start();
-    if (!_session.listened(story.id, time, total - _player.position)) {
-      stop();
-      return;
-    }
+    _session.listened(story.id, time);
     // Salvataggio periodico: resta tutto anche se l'app viene chiusa.
     if (++_ticks % 5 == 0) {
       _saveProgress();
@@ -131,6 +143,7 @@ class StoryPlayer extends ChangeNotifier {
     final story = _current;
     if (story == null || !_loaded) return;
     _loaded = false;
+    _ended = story.id;
     unawaited(_log.finished(story.id));
     _session.finished(story.id);
     stop(); // mai avanti da soli: si torna alla pagina della storia

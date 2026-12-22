@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/playback_progress.dart';
 import '../widgets/session_info.dart';
 import '../widgets/story_cover.dart';
+import '../widgets/talk.dart';
 import 'player_screen.dart';
 import 'reading_screen.dart';
 
@@ -30,11 +31,15 @@ class _StoryScreenState extends State<StoryScreen> {
 
   Story get story => widget.story;
 
-  void _play(BuildContext context, {Duration from = Duration.zero}) {
+  /// Si torna qui quando la storia finisce o si esce; le domande compaiono
+  /// solo se è stata ascoltata fino alla fine.
+  Future<void> _play({Duration from = Duration.zero}) async {
     state.player.play(story, from: from);
-    Navigator.of(context).push(MaterialPageRoute(
+    await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => PlayerScreen(state: state),
     ));
+    if (!mounted || story.info.questions.isEmpty) return;
+    if (state.player.ended == story.id) await showTalk(context, story);
   }
 
   void _read() {
@@ -203,6 +208,10 @@ class _StoryScreenState extends State<StoryScreen> {
                   ),
                 ],
               ),
+              if (info.parentNote != null || info.questions.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                _ForGrownUps(info: info),
+              ],
             ],
           ),
         ),
@@ -245,8 +254,8 @@ class _StoryScreenState extends State<StoryScreen> {
     // Leggere non consuma la sessione di ascolto: resta sempre possibile.
     final read = _mode.canRead && story.info.text != null;
     final more = [
-      if (listen && from != null && allowed)
-        _secondary(Icons.replay_rounded, 'Da capo', () => _play(context)),
+      if (listen && from != null && state.session.canRestart(story.id))
+        _secondary(Icons.replay_rounded, 'Da capo', _play),
       if (listen && read)
         _secondary(Icons.menu_book_rounded, 'Leggi', _read),
     ];
@@ -273,22 +282,20 @@ class _StoryScreenState extends State<StoryScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (listen && state.session.active) ...[
+              if (listen && allowed && state.session.active) ...[
                 Center(child: SessionPill(state: state)),
                 const SizedBox(height: 8),
               ],
-              if (listen)
+              if (listen && allowed)
                 _main(
-                  allowed ? Icons.play_arrow_rounded : Icons.lock_rounded,
-                  !allowed
-                      ? 'Chiedi a un grande'
-                      : from == null
-                          ? 'Ascolta'
-                          : 'Continua da ${formatTime(from)}',
-                  allowed
-                      ? () => _play(context, from: from ?? Duration.zero)
-                      : () => changeSession(context, state),
+                  Icons.play_arrow_rounded,
+                  from == null
+                      ? 'Ascolta'
+                      : 'Continua da ${formatTime(from)}',
+                  () => _play(from: from ?? Duration.zero),
                 )
+              else if (listen)
+                _Resting(onGrownUp: () => changeSession(context, state))
               else if (read)
                 _main(Icons.menu_book_rounded, 'Leggi', _read)
               else
@@ -307,6 +314,93 @@ class _StoryScreenState extends State<StoryScreen> {
       ),
     );
   }
+}
+
+/// Sessione finita: un saluto calmo, senza un pulsante che invita a chiedere
+/// ancora. L'accesso per i grandi è piccolo e grigio.
+class _Resting extends StatelessWidget {
+  const _Resting({required this.onGrownUp});
+
+  final VoidCallback onGrownUp;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.bedtime_rounded, size: 28, color: AppColors.text),
+            SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                'Per ora le storie riposano',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 21, color: AppColors.text),
+              ),
+            ),
+          ],
+        ),
+        TextButton(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(48, 48),
+            foregroundColor: AppColors.textDim,
+            textStyle: const TextStyle(fontSize: 15),
+          ),
+          onPressed: onGrownUp,
+          child: const Text('Nuova sessione (serve il PIN)'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Nota e domande per l'adulto, chiuse finché non si toccano.
+class _ForGrownUps extends StatelessWidget {
+  const _ForGrownUps({required this.info});
+
+  final StoryInfo info;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExpansionTile(
+      title: const Text('Per i grandi', style: TextStyle(fontSize: 17)),
+      textColor: AppColors.text,
+      collapsedTextColor: AppColors.textDim,
+      iconColor: AppColors.text,
+      collapsedIconColor: AppColors.textDim,
+      shape: const Border(),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      children: [
+        if (info.parentNote != null) ...[
+          _heading('Da sapere prima'),
+          Text(
+            info.parentNote!,
+            style: const TextStyle(
+                fontSize: 17, height: 1.4, color: AppColors.text),
+          ),
+        ],
+        if (info.questions.isNotEmpty) ...[
+          if (info.parentNote != null) const SizedBox(height: 20),
+          _heading('${TalkQuestions.title}, alla fine'),
+          TalkQuestions(questions: info.questions, size: 17),
+        ],
+      ],
+    );
+  }
+
+  Widget _heading(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: AppColors.accent,
+          ),
+        ),
+      );
 }
 
 /// Pulsante a interruttore con icona grande e parola sotto.

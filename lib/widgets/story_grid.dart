@@ -30,7 +30,8 @@ class StoryGrid extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context);
     final base = DefaultTextStyle.of(context).style;
     return ListenableBuilder(
-      listenable: Listenable.merge([state.log, state.settings]),
+      listenable:
+          Listenable.merge([state.log, state.settings, state.session]),
       builder: (context, _) => SliverLayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.crossAxisExtent;
@@ -117,6 +118,7 @@ class StoryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final note = state.log.of(story.id);
     final listen = state.settings.mode.canListen;
+    final resting = listen && !state.session.allows(story.id);
     final minutes = listen ? story.info.minutes : null;
     return Material(
       color: AppColors.card,
@@ -131,7 +133,19 @@ class StoryCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  StoryCover(library: state.library, story: story),
+                  Opacity(
+                    opacity: resting ? .35 : 1,
+                    child: StoryCover(library: state.library, story: story),
+                  ),
+                  if (resting)
+                    const Center(
+                      child: Icon(
+                        Icons.bedtime_rounded,
+                        size: 44,
+                        color: AppColors.text,
+                        semanticLabel: 'Riposa',
+                      ),
+                    ),
                   Positioned(top: 10, right: 10, child: _Badges(note: note, listen: listen)),
                   if (listen)
                     if (_progress(note) case final value?)

@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../models/story.dart';
 import '../services/settings.dart';
 import '../theme.dart';
+import '../widgets/talk.dart';
 
 /// Il testo della storia, da leggere da soli o insieme.
 class ReadingScreen extends StatefulWidget {
@@ -106,6 +107,32 @@ class _ReadingScreenState extends State<ReadingScreen> {
                     fontSize: size,
                     height: 1.55,
                     color: AppColors.text,
+                  ),
+                ),
+              ],
+              if (widget.story.info.questions case final questions
+                  when questions.isNotEmpty) ...[
+                SizedBox(height: size * 2),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        TalkQuestions.title,
+                        style: TextStyle(
+                          fontSize: size,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.accent,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TalkQuestions(questions: questions, size: size),
+                    ],
                   ),
                 ),
               ],

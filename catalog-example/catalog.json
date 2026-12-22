@@ -12,7 +12,12 @@
       "ageMax": 6,
       "duration": 186,
       "abstract": "Tre fratelli costruiscono tre case. Poi arriva il lupo, e comincia a soffiare.",
-      "text": "C’erano una volta tre porcellini, fratelli e grandi amici.\n\nUn giorno la mamma disse: “Siete cresciuti.”"
+      "text": "C’erano una volta tre porcellini, fratelli e grandi amici.\n\nUn giorno la mamma disse: “Siete cresciuti.”",
+      "parentNote": "Il lupo fa cadere due case, ma nessuno viene mangiato.",
+      "questions": [
+        "Quale delle tre casette ti piace di più? Perché?",
+        "C’è una cosa che hai fatto piano piano, con tanta pazienza?"
+      ]
     },
     {
       "id": "cappuccetto-rosso",
