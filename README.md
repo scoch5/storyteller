@@ -18,7 +18,7 @@ App per far ascoltare storie audio ai bambini in autonomia. Flutter, iOS ora e A
 
 ## Il catalogo online
 
-Carichi su un qualsiasi spazio web (Cloudflare R2, S3, il tuo hosting) gli MP3, le copertine e un `catalog.json`. Nell'area genitori inserisci l'indirizzo del catalogo e tocchi **Aggiorna le storie**.
+Carichi su un qualsiasi spazio web (Cloudflare R2, S3, il tuo hosting) gli MP3, le copertine e un `catalog.json`. L'indirizzo del catalogo è già nell'app (`catalogUrl` in `lib/services/library.dart`): nell'area genitori basta toccare **Aggiorna le storie**.
 
 ```
 https://storie.esempio.it/catalog.json

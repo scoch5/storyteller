@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:storyteller/app_state.dart';
@@ -56,6 +57,19 @@ class FakeLibrary extends StoryLibrary {
   FakeLibrary(this.stories) : super(Directory('/non-esiste'));
   @override
   final List<Story> stories;
+}
+
+/// Annota soltanto quale catalogo viene chiesto.
+class SyncSpy extends FakeLibrary {
+  SyncSpy(this.asked) : super(const []);
+  final List<Uri> asked;
+  @override
+  Future<SyncResult> sync(Uri catalogUrl,
+      {http.Client? client,
+      void Function(int done, int total)? onProgress}) async {
+    asked.add(catalogUrl);
+    return const SyncResult(total: 0, downloaded: 0, removed: 0, failed: []);
+  }
 }
 
 const longTitle = 'La lucciola che aveva paura del buio';
@@ -380,6 +394,26 @@ void main() {
     await t.tap(find.text('Ascolto'));
     await t.pumpAndSettle();
     expect(state.settings.mode, StoryMode.listen);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('area genitori: "Aggiorna le storie" usa il catalogo dell\'app',
+      (t) async {
+    final asked = <Uri>[];
+    final lib = SyncSpy(asked);
+    final s = AppState(
+      settings: state.settings,
+      library: lib,
+      log: state.log,
+      session: state.session,
+      player: state.player,
+      kiosk: state.kiosk,
+    );
+    await pump(t, () => ParentScreen(state: s));
+    expect(find.byType(TextField), findsNothing);
+    await t.tap(find.text('Aggiorna le storie'));
+    await t.pumpAndSettle();
+    expect(asked, [Uri.parse('https://storie.dueper.net/catalog.json')]);
     expect(t.takeException(), isNull);
   });
 

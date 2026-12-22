@@ -26,15 +26,6 @@ class Settings extends ChangeNotifier {
   static Future<Settings> load() async =>
       Settings(await SharedPreferences.getInstance());
 
-  // Catalogo online -------------------------------------------------------
-
-  String get catalogUrl => _prefs.getString('catalogUrl') ?? '';
-
-  Future<void> setCatalogUrl(String value) async {
-    await _prefs.setString('catalogUrl', value.trim());
-    notifyListeners();
-  }
-
   // Ascolto e lettura -----------------------------------------------------
 
   StoryMode get mode =>

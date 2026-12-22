@@ -19,8 +19,6 @@ class ParentScreen extends StatefulWidget {
 
 class _ParentScreenState extends State<ParentScreen>
     with WidgetsBindingObserver {
-  late final TextEditingController _url =
-      TextEditingController(text: widget.state.settings.catalogUrl);
   String? _progress;
   bool _locked = false;
 
@@ -34,7 +32,6 @@ class _ParentScreenState extends State<ParentScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _url.dispose();
     super.dispose();
   }
 
@@ -56,17 +53,10 @@ class _ParentScreenState extends State<ParentScreen>
   }
 
   Future<void> _sync() async {
-    final raw = _url.text.trim();
-    final uri = Uri.tryParse(raw);
-    if (uri == null || !(uri.isScheme('https') || uri.isScheme('http'))) {
-      _snack('Inserisci un indirizzo che inizi con https://');
-      return;
-    }
-    await widget.state.settings.setCatalogUrl(raw);
     setState(() => _progress = 'Leggo il catalogo…');
     try {
       final r = await widget.state.library.sync(
-        uri,
+        catalogUrl,
         onProgress: (done, total) {
           if (mounted) setState(() => _progress = 'Storia $done di $total');
         },
@@ -161,17 +151,6 @@ class _ParentScreenState extends State<ParentScreen>
           ),
 
           const _Section('Storie'),
-          TextField(
-            controller: _url,
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            decoration: const InputDecoration(
-              labelText: 'Indirizzo del catalogo',
-              hintText: 'https://…/catalog.json',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: _progress == null ? _sync : null,
             icon: const Icon(Icons.download_rounded),

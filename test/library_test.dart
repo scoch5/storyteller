@@ -28,7 +28,6 @@ class FakeServer {
 }
 
 void main() {
-  final catalogUrl = Uri.parse('https://storie.example.com/catalog.json');
   late Directory root;
   late FakeServer server;
 

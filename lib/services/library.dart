@@ -28,6 +28,9 @@ class SyncResult {
   final List<String> failed;
 }
 
+/// Il catalogo online di Cantastorie.
+final catalogUrl = Uri.parse('https://storie.dueper.net/catalog.json');
+
 /// Le storie salvate sul dispositivo, sincronizzate con il catalogo online.
 class StoryLibrary extends ChangeNotifier {
   StoryLibrary(this.rootDir);
@@ -81,7 +84,7 @@ class StoryLibrary extends ChangeNotifier {
         res = await c.get(catalogUrl).timeout(const Duration(seconds: 30));
       } catch (_) {
         throw SyncException('Catalogo non raggiungibile. Controlla la '
-            'connessione e l\'indirizzo.');
+            'connessione a internet.');
       }
       if (res.statusCode != 200) {
         throw SyncException(
