@@ -45,9 +45,9 @@ class HomeScreen extends StatelessWidget {
           child: Stack(
             children: [
               ListenableBuilder(
-                listenable: state.library,
+                listenable: Listenable.merge([state.library, state.settings]),
                 builder: (context, _) {
-                  final stories = state.library.stories;
+                  final stories = state.stories;
                   if (stories.isEmpty) return const _EmptyLibrary();
                   return Stack(
                     children: [

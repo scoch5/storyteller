@@ -66,7 +66,7 @@ void main() {
     expect(progress.last, '2/2');
     expect(lib.stories.map((s) => s.id), ['uno', 'due']);
     final uno = lib.stories.first;
-    expect(File(lib.absolute(uno.audioFile)).readAsStringSync(), 'AUDIO-UNO');
+    expect(File(lib.absolute(uno.audioFile!)).readAsStringSync(), 'AUDIO-UNO');
     expect(File(lib.absolute(uno.coverFile!)).readAsStringSync(), 'PNG-UNO');
     expect(uno.audioFile, isNot(startsWith('/')), reason: 'percorsi relativi');
 
@@ -101,7 +101,7 @@ void main() {
     expect(server.requests, isNot(contains('/audio/due.mp3')));
     expect(lib.stories.map((s) => s.id), ['uno']);
     expect(
-        File(lib.absolute(lib.stories.single.audioFile)).readAsStringSync(),
+        File(lib.absolute(lib.stories.single.audioFile!)).readAsStringSync(),
         'v2');
     expect(Directory('${root.path}/stories/due').existsSync(), isFalse);
   });
@@ -152,7 +152,7 @@ void main() {
     expect(r.failed, ['Storia uno']);
     expect(lib.stories.single.version, 1);
     expect(
-        File(lib.absolute(lib.stories.single.audioFile)).readAsStringSync(),
+        File(lib.absolute(lib.stories.single.audioFile!)).readAsStringSync(),
         'v1');
     expect(Directory('${root.path}/stories/uno.tmp').existsSync(), isFalse);
   });
@@ -167,6 +167,40 @@ void main() {
 
     expect(r.downloaded, 1);
     expect(lib.stories.single.coverFile, isNull);
+  });
+
+  test('storia solo da leggere: resta al riavvio e poi riceve l\'audio',
+      () async {
+    final onlyText = {'id': 'uno', 'title': 'Uno', 'text': 'Un giorno.'};
+    server.catalog = {
+      'stories': [onlyText],
+    };
+    final lib = StoryLibrary(root);
+    final r = await lib.sync(catalogUrl, client: server.client);
+    expect(r.failed, isEmpty);
+    expect(lib.stories.single.hasAudio, isFalse);
+
+    final reloaded = StoryLibrary(root);
+    await reloaded.load();
+    expect(reloaded.stories.single.info.text, 'Un giorno.');
+    server.requests.clear();
+    expect((await reloaded.sync(catalogUrl, client: server.client)).downloaded,
+        0);
+
+    // L'audio arriva nel catalogo ma non si scarica: il testo resta.
+    server.catalog = {
+      'stories': [
+        {...onlyText, 'audio': 'audio/uno.mp3'},
+      ],
+    };
+    expect((await reloaded.sync(catalogUrl, client: server.client)).failed,
+        ['Uno']);
+    expect(reloaded.stories.single.hasAudio, isFalse);
+
+    server.files['/audio/uno.mp3'] = 'v1';
+    await reloaded.sync(catalogUrl, client: server.client);
+    final audio = reloaded.stories.single.audioFile!;
+    expect(File(reloaded.absolute(audio)).readAsStringSync(), 'v1');
   });
 
   test('catalogo irraggiungibile: errore e nessuna modifica', () async {

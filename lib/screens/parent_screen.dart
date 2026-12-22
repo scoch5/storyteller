@@ -131,11 +131,13 @@ class _ParentScreenState extends State<ParentScreen>
                 const SizedBox(height: 8),
                 Text(
                   switch (settings.mode) {
-                    StoryMode.listen => 'Le storie si possono solo ascoltare.',
+                    StoryMode.listen => 'Le storie si possono solo ascoltare. '
+                        'Quelle senza audio non compaiono.',
                     StoryMode.read => 'Le storie si possono solo leggere, '
                         'senza audio e senza limiti di sessione.',
                     StoryMode.both =>
-                      'Ogni storia si può ascoltare o leggere.',
+                      'Le storie si possono ascoltare o leggere. '
+                          'Quelle ancora senza audio solo leggere.',
                   },
                   style: const TextStyle(color: AppColors.textDim),
                 ),

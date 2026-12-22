@@ -120,7 +120,7 @@ class Story {
     required this.id,
     required this.title,
     required this.version,
-    required this.audioFile,
+    this.audioFile,
     this.coverFile,
     this.info = const StoryInfo(),
   });
@@ -128,9 +128,12 @@ class Story {
   final String id;
   final String title;
   final int version;
-  final String audioFile;
+  /// Null se la storia, per ora, si può solo leggere.
+  final String? audioFile;
   final String? coverFile;
   final StoryInfo info;
+
+  bool get hasAudio => audioFile != null;
 
   /// Stessi file, titolo e informazioni nuovi.
   Story withDetails({required String title, required StoryInfo info}) => Story(
@@ -146,7 +149,7 @@ class Story {
         'id': id,
         'title': title,
         'version': version,
-        'audioFile': audioFile,
+        if (audioFile != null) 'audioFile': audioFile,
         if (coverFile != null) 'coverFile': coverFile,
         ...info.toJson(),
       };
@@ -155,7 +158,7 @@ class Story {
         id: json['id'] as String,
         title: json['title'] as String,
         version: json['version'] as int,
-        audioFile: json['audioFile'] as String,
+        audioFile: json['audioFile'] as String?,
         coverFile: json['coverFile'] as String?,
         info: StoryInfo.fromJson(json),
       );
@@ -167,7 +170,7 @@ class CatalogEntry {
     required this.id,
     required this.title,
     required this.version,
-    required this.audioUrl,
+    this.audioUrl,
     this.coverUrl,
     this.info = const StoryInfo(),
   });
@@ -175,7 +178,8 @@ class CatalogEntry {
   final String id;
   final String title;
   final int version;
-  final Uri audioUrl;
+  /// Null per le storie solo da leggere.
+  final Uri? audioUrl;
   final Uri? coverUrl;
   final StoryInfo info;
 
@@ -217,12 +221,20 @@ List<CatalogEntry> parseCatalog(String body, Uri catalogUrl) {
 
     if (id is! String || !CatalogEntry.validId.hasMatch(id)) continue;
     if (title is! String || title.trim().isEmpty) continue;
-    if (audio is! String || audio.isEmpty) continue;
     if (version is! int) continue;
     if (!seen.add(id)) continue;
 
-    final audioUrl = _resolve(catalogUrl, audio);
-    if (audioUrl == null) continue;
+    final info = StoryInfo.fromJson(item);
+    final Uri? audioUrl;
+    if (audio == null) {
+      // Senza audio la storia si può solo leggere: serve il testo.
+      if (info.text == null) continue;
+      audioUrl = null;
+    } else {
+      if (audio is! String || audio.isEmpty) continue;
+      audioUrl = _resolve(catalogUrl, audio);
+      if (audioUrl == null) continue;
+    }
 
     entries.add(CatalogEntry(
       id: id,
@@ -232,7 +244,7 @@ List<CatalogEntry> parseCatalog(String body, Uri catalogUrl) {
       coverUrl: cover is String && cover.isNotEmpty
           ? _resolve(catalogUrl, cover)
           : null,
-      info: StoryInfo.fromJson(item),
+      info: info,
     ));
   }
   return entries;

@@ -48,7 +48,8 @@ class StoryPlayer extends ChangeNotifier {
   /// Fa partire la storia, da capo o dal punto [from]. A sessione finita non
   /// parte e ferma quella in corso.
   Future<void> play(Story story, {Duration from = Duration.zero}) async {
-    if (!_session.allows(story.id)) return stop();
+    final audio = story.audioFile;
+    if (audio == null || !_session.allows(story.id)) return stop();
     _saveProgress();
     _ended = null;
     _loaded = false;
@@ -57,7 +58,7 @@ class StoryPlayer extends ChangeNotifier {
     final cover = story.coverFile;
     try {
       await _player.setAudioSource(AudioSource.file(
-        _library.absolute(story.audioFile),
+        _library.absolute(audio),
         tag: MediaItem(
           id: story.id,
           title: story.title,

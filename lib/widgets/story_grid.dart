@@ -89,6 +89,8 @@ class StoryCard extends StatelessWidget {
     color: AppColors.textDim,
   );
 
+  static const _onlyText = 'Da leggere';
+
   static double captionHeight(List<Story> stories, double cardWidth,
       TextScaler scaler, TextStyle base,
       {required bool length}) {
@@ -108,8 +110,9 @@ class StoryCard extends StatelessWidget {
     for (final s in stories) {
       title = math.max(title, measure(s.title, _titleStyle));
     }
-    final lengthHeight = length && stories.any((s) => s.info.minutes != null)
-        ? 4 + measure('0 min', _lengthStyle)
+    final lengthHeight = length &&
+            stories.any((s) => !s.hasAudio || s.info.minutes != null)
+        ? 4 + measure(_onlyText, _lengthStyle)
         : 0.0;
     return (title + lengthHeight + _padding.vertical).ceilToDouble() + 1;
   }
@@ -117,9 +120,14 @@ class StoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final note = state.log.of(story.id);
-    final listen = state.settings.mode.canListen;
+    final canListen = state.settings.mode.canListen;
+    final listen = canListen && story.hasAudio;
     final resting = listen && !state.session.allows(story.id);
-    final minutes = listen ? story.info.minutes : null;
+    final minutes = story.info.minutes;
+    // Tra le storie da ascoltare, quelle solo da leggere si riconoscono.
+    final length = listen
+        ? (minutes == null ? null : '$minutes min')
+        : (canListen ? _onlyText : null);
     return Material(
       color: AppColors.card,
       borderRadius: BorderRadius.circular(28),
@@ -173,9 +181,9 @@ class StoryCard extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: _titleStyle,
                     ),
-                    if (minutes != null) ...[
+                    if (length != null) ...[
                       const SizedBox(height: 4),
-                      Text('$minutes min', style: _lengthStyle),
+                      Text(length, style: _lengthStyle),
                     ],
                   ],
                 ),

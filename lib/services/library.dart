@@ -51,7 +51,7 @@ class StoryLibrary extends ChangeNotifier {
       final json = jsonDecode(await _manifest.readAsString()) as List;
       _stories = [
         for (final item in json) Story.fromJson(item as Map<String, dynamic>),
-      ].where((s) => File(absolute(s.audioFile)).existsSync()).toList();
+      ].where(_audioReady).toList();
     } catch (_) {
       // Manifest rovinato: si riparte vuoti, la prossima sincronizzazione
       // riscarica tutto.
@@ -59,6 +59,10 @@ class StoryLibrary extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  /// Vero anche per le storie senza audio, che si possono solo leggere.
+  bool _audioReady(Story s) =>
+      !s.hasAudio || File(absolute(s.audioFile!)).existsSync();
 
   /// Scarica le storie nuove o aggiornate e cancella quelle tolte dal
   /// catalogo. Se una storia non si scarica, resta la versione precedente.
@@ -101,7 +105,8 @@ class StoryLibrary extends ChangeNotifier {
         final old = existing[entry.id];
         if (old != null &&
             old.version == entry.version &&
-            File(absolute(old.audioFile)).existsSync()) {
+            old.hasAudio == (entry.audioUrl != null) &&
+            _audioReady(old)) {
           next.add(old.withDetails(title: entry.title, info: entry.info));
           continue;
         }
@@ -148,9 +153,11 @@ class StoryLibrary extends ChangeNotifier {
     await _deleteDir(tmpDir);
     await Directory(absolute(tmpDir)).create(recursive: true);
     try {
-      final audioName =
-          'audio${_extension(entry.audioUrl, _audioExt, '.mp3')}';
-      await _downloadFile(c, entry.audioUrl, p.join(tmpDir, audioName));
+      String? audioName;
+      if (entry.audioUrl case final url?) {
+        audioName = 'audio${_extension(url, _audioExt, '.mp3')}';
+        await _downloadFile(c, url, p.join(tmpDir, audioName));
+      }
 
       String? coverName;
       if (entry.coverUrl != null) {
@@ -168,7 +175,7 @@ class StoryLibrary extends ChangeNotifier {
         id: entry.id,
         title: entry.title,
         version: entry.version,
-        audioFile: p.join(finalDir, audioName),
+        audioFile: audioName == null ? null : p.join(finalDir, audioName),
         coverFile: coverName == null ? null : p.join(finalDir, coverName),
         info: entry.info,
       );

@@ -31,6 +31,8 @@ class _StoryScreenState extends State<StoryScreen> {
 
   Story get story => widget.story;
 
+  bool get _listen => _mode.canListen && story.hasAudio;
+
   /// Si torna qui quando la storia finisce o si esce; le domande compaiono
   /// solo se è stata ascoltata fino alla fine.
   Future<void> _play({Duration from = Duration.zero}) async {
@@ -127,7 +129,7 @@ class _StoryScreenState extends State<StoryScreen> {
   Widget _details(StoryNote note, EdgeInsets inset, {double? coverSize}) {
     final info = story.info;
     final facts = [
-      if (_mode.canListen)
+      if (_listen)
         if (info.minutes case final m?) '$m min',
       ?info.ageLabel,
       ?info.genre,
@@ -153,7 +155,7 @@ class _StoryScreenState extends State<StoryScreen> {
                   color: AppColors.text,
                 ),
               ),
-              if (info.reader != null && _mode.canListen) ...[
+              if (info.reader != null && _listen) ...[
                 const SizedBox(height: 8),
                 Text(
                   'Legge ${info.reader}',
@@ -202,7 +204,7 @@ class _StoryScreenState extends State<StoryScreen> {
                   ),
                   _Mark(
                     icon: Icons.check_rounded,
-                    label: _mode.canListen ? 'Già ascoltata' : 'Già letta',
+                    label: _listen ? 'Già ascoltata' : 'Già letta',
                     selected: note.heard,
                     onTap: () => state.log.setHeard(story.id, !note.heard),
                   ),
@@ -250,7 +252,7 @@ class _StoryScreenState extends State<StoryScreen> {
     final from = note.position;
     final allowed = state.session.allows(story.id);
     final bars = MediaQuery.paddingOf(context);
-    final listen = _mode.canListen;
+    final listen = _listen;
     // Leggere non consuma la sessione di ascolto: resta sempre possibile.
     final read = _mode.canRead && story.info.text != null;
     final more = [

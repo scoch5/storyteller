@@ -1,6 +1,7 @@
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'models/story.dart';
 import 'services/kiosk.dart';
 import 'services/library.dart';
 import 'services/listening_log.dart';
@@ -25,6 +26,12 @@ class AppState {
   final ListeningSession session;
   final StoryPlayer player;
   final Kiosk kiosk;
+
+  /// Le storie da mostrare: quelle senza audio solo quando si può leggere.
+  List<Story> get stories => [
+        for (final s in library.stories)
+          if (s.hasAudio || settings.mode.canRead) s,
+      ];
 
   static Future<AppState> load() async {
     final settings = await Settings.load();

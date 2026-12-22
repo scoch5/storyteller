@@ -32,7 +32,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final library = widget.state.library;
+    final state = widget.state;
     final log = widget.state.log;
     final inset = MediaQuery.paddingOf(context);
     return Scaffold(
@@ -40,10 +40,11 @@ class _SearchScreenState extends State<SearchScreen> {
         top: false, // la lista scorre fino ai bordi
         bottom: false,
         child: ListenableBuilder(
-          listenable: Listenable.merge([library, log, _text]),
+          listenable: Listenable.merge([state.library, state.settings, log, _text]),
           builder: (context, _) {
-            final listen = widget.state.settings.mode.canListen;
-            final options = FilterOptions.of(library.stories);
+            final listen = state.settings.mode.canListen;
+            final stories = state.stories;
+            final options = FilterOptions.of(stories);
             final found = StoryFilter(
               text: _text.text,
               age: _age,
@@ -52,7 +53,7 @@ class _SearchScreenState extends State<SearchScreen> {
               length: _length,
               listening: _listening,
               noteOf: log.of,
-            ).apply(library.stories);
+            ).apply(stories);
             return CustomScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
@@ -121,7 +122,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 else
                   SliverPadding(
                     padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + inset.bottom),
-                    sliver: StoryGrid(state: widget.state, stories: found),
+                    sliver: StoryGrid(state: state, stories: found),
                   ),
               ],
             );

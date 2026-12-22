@@ -84,12 +84,20 @@ const other = Story(
   info: StoryInfo(duration: Duration(minutes: 8)),
 );
 
+const onlyText = Story(
+  id: 'volpe',
+  title: 'La volpe e l’uva',
+  version: 1,
+  info: StoryInfo(text: 'C’era una volta una volpe.'),
+);
+
 void main() {
   late AppState state;
   late FakePlayer player;
 
   Future<void> pump(WidgetTester t, Widget Function() home,
-      {Size size = const Size(390, 844)}) async {
+      {Size size = const Size(390, 844),
+      List<Story> stories = const [story, other]}) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = size;
     addTearDown(t.view.reset);
@@ -98,7 +106,7 @@ void main() {
     player = FakePlayer();
     state = AppState(
       settings: Settings(prefs),
-      library: FakeLibrary(const [story, other]),
+      library: FakeLibrary(stories),
       log: ListeningLog(prefs),
       session: ListeningSession(prefs),
       player: player,
@@ -410,6 +418,39 @@ void main() {
     expect(find.text('Durata'), findsNothing);
     expect(find.text('Chi legge'), findsNothing);
     expect(find.text('3 min'), findsNothing);
+  });
+
+  testWidgets('le storie senza audio compaiono solo quando si può leggere',
+      (t) async {
+    await pump(t, () => HomeScreen(state: state),
+        stories: const [onlyText, story]);
+    expect(find.text('Da leggere'), findsOneWidget);
+    await state.settings.setMode(StoryMode.listen);
+    await t.pump();
+    expect(find.text(onlyText.title), findsNothing);
+    expect(find.text(longTitle), findsOneWidget);
+    await state.settings.setMode(StoryMode.read);
+    await t.pump();
+    expect(find.text(onlyText.title), findsOneWidget);
+    expect(find.text('Da leggere'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('storia senza audio: "Leggi", anche a sessione finita',
+      (t) async {
+    await pump(t, () => HomeScreen(state: state), stories: const [onlyText]);
+    await state.session.start(SessionKind.stories, 1);
+    state.session.finished('altra');
+    await t.pump();
+    expect(find.byIcon(Icons.bedtime_rounded), findsNothing);
+    await t.tap(find.text(onlyText.title));
+    await t.pumpAndSettle();
+    expect(find.text('Ascolta'), findsNothing);
+    expect(find.text('Per ora le storie riposano'), findsNothing);
+    expect(find.text('Già letta'), findsOneWidget);
+    await t.tap(find.text('Leggi'));
+    await t.pumpAndSettle();
+    expect(find.byType(ReadingScreen), findsOneWidget);
   });
 
   testWidgets('finita la storia compaiono le domande, uscendo prima no',

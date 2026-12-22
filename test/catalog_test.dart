@@ -60,6 +60,21 @@ void main() {
     expect(entries.single.title, 'Buona');
   });
 
+  test('senza audio serve il testo; un audio sbagliato non diventa testo', () {
+    final entries = parseCatalog(
+      jsonEncode({
+        'stories': [
+          {'id': 'testo', 'title': 'Testo', 'text': 'Un giorno.'},
+          {'id': 'vuoto', 'title': 'No', 'text': '  '},
+          {'id': 'rotto', 'title': 'No', 'text': 'Un giorno.', 'audio': 3},
+        ],
+      }),
+      base,
+    );
+    expect(entries.map((e) => e.id), ['testo']);
+    expect(entries.single.audioUrl, isNull);
+  });
+
   test('legge le informazioni facoltative e ignora i valori sbagliati', () {
     final entries = parseCatalog(
       jsonEncode({

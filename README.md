@@ -11,7 +11,7 @@ App per far ascoltare storie audio ai bambini in autonomia. Flutter, iOS ora e A
 - **Lettura**: il testo della storia a tutto schermo, con due pulsanti per ingrandirlo o rimpicciolirlo. Lo schermo resta acceso finché si legge e torna a spegnersi dopo 5 minuti senza tocchi. Leggere non consuma la sessione di ascolto e resta possibile anche quando è finita.
 - **Ricerca**: lente in alto a sinistra. Testo libero, più filtri per età, durata, lettore, genere e "Le mie storie" (preferite, da ascoltare, da finire, già ascoltate, non piaciute).
 - **Area genitori**: lucchetto in alto a destra, da tenere premuto 3 secondi (il conto alla rovescia appare al centro, dove il dito non lo copre), poi PIN. Un tocco veloce mostra solo come si fa. Qui si scaricano le storie, si avvia una sessione di ascolto, si gestisce il blocco dell'app e si cambia il PIN.
-- **Ascolto, lettura o entrambi**: lo sceglie il genitore. Con la sola lettura spariscono audio, durata, lettore e sessione; con il solo ascolto sparisce il pulsante "Leggi".
+- **Ascolto, lettura o entrambi**: lo sceglie il genitore. Con la sola lettura spariscono audio, durata, lettore e sessione; con il solo ascolto spariscono il pulsante "Leggi" e le storie senza audio.
 - **Sessione di ascolto** (facoltativa): il genitore abilita un tot di minuti o di storie; dopo serve il PIN per avviarne un'altra. I minuti contano solo l'ascolto. La storia in corso arriva comunque alla fine e, se interrotta, si può riprendere anche a minuti scaduti (tornando indietro di 2 minuti al massimo). Una storia conta dopo 30 secondi e, se interrotta, si riprende senza contarla di nuovo. Quando la sessione finisce le copertine si attenuano e compare "Le storie riposano". Chiudere l'app non azzera la sessione. Toccando "Ancora 1 storia" una finestra spiega cosa resta e, col PIN, permette di cambiare o togliere il limite.
 - **Voti e ascolti** restano solo sul dispositivo. Una storia diventa "già ascoltata" quando arriva alla fine; il punto di ripresa si salva ogni 5 secondi e quando ci si ferma.
 - **Offline**: le storie si scaricano una volta e poi si ascoltano senza internet.
@@ -32,7 +32,7 @@ Esempio in [`catalog-example/catalog.json`](catalog-example/catalog.json).
 |-----------|--------------|------|
 | `id`      | sì | minuscole, cifre, `-` e `_`. Non cambiarlo mai: identifica la storia sul dispositivo |
 | `title`   | sì | mostrato sotto la copertina |
-| `audio`   | sì | percorso relativo al catalogo oppure URL completo. `.mp3`, `.m4a`, `.aac`, `.wav` |
+| `audio`   | sì, se manca `text` | percorso relativo al catalogo oppure URL completo. `.mp3`, `.m4a`, `.aac`, `.wav`. Senza `audio` la storia si può solo leggere: compare con "Lettura" o "Entrambi", non con "Ascolto" |
 | `cover`   | no | `.jpg`, `.png`, `.webp`, quadrata o verticale. Se manca, l'app usa un riquadro colorato con l'iniziale |
 | `reader`  | no | chi legge la storia: compare nel player e nella ricerca |
 | `genre`   | no | un solo genere, scritto sempre allo stesso modo (es. `Avventura`) |
@@ -47,6 +47,7 @@ Esempio in [`catalog-example/catalog.json`](catalog-example/catalog.json).
 Funzionamento dell'aggiornamento:
 
 - Titolo, lettore, genere, età, durata, abstract, testo, nota e domande si aggiornano anche senza aumentare `version`.
+- Quando una storia solo da leggere riceve l'`audio`, l'app lo scarica al primo aggiornamento.
 - L'ordine nel catalogo è l'ordine sullo schermo.
 - Le storie tolte dal catalogo vengono cancellate dal dispositivo.
 - Se un download fallisce resta la versione precedente.
