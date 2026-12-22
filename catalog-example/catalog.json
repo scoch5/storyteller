@@ -1,0 +1,18 @@
+{
+  "stories": [
+    {
+      "id": "tre-porcellini",
+      "title": "I tre porcellini",
+      "audio": "audio/tre-porcellini.mp3",
+      "cover": "covers/tre-porcellini.jpg",
+      "version": 1
+    },
+    {
+      "id": "cappuccetto-rosso",
+      "title": "Cappuccetto Rosso",
+      "audio": "audio/cappuccetto-rosso.mp3",
+      "cover": "covers/cappuccetto-rosso.jpg",
+      "version": 1
+    }
+  ]
+}
