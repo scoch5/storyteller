@@ -42,6 +42,7 @@ class _SearchScreenState extends State<SearchScreen> {
         child: ListenableBuilder(
           listenable: Listenable.merge([library, log, _text]),
           builder: (context, _) {
+            final listen = widget.state.settings.mode.canListen;
             final options = FilterOptions.of(library.stories);
             final found = StoryFilter(
               text: _text.text,
@@ -69,7 +70,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 SliverToBoxAdapter(
                   child: _FilterRow<LengthRange>(
                     title: 'Durata',
-                    values: options.lengths,
+                    values: listen ? options.lengths : const [],
                     selected: _length,
                     label: (v) => v.label,
                     onSelected: (v) => setState(() => _length = v),
@@ -78,16 +79,20 @@ class _SearchScreenState extends State<SearchScreen> {
                 SliverToBoxAdapter(
                   child: _FilterRow<ListeningFilter>(
                     title: 'Le mie storie',
-                    values: ListeningFilter.values,
+                    values: [
+                      for (final f in ListeningFilter.values)
+                        // Il punto di ripresa c'è solo per l'ascolto.
+                        if (listen || f != ListeningFilter.started) f,
+                    ],
                     selected: _listening,
-                    label: (v) => v.label,
+                    label: (v) => listen ? v.label : v.readingLabel,
                     onSelected: (v) => setState(() => _listening = v),
                   ),
                 ),
                 SliverToBoxAdapter(
                   child: _FilterRow<String>(
                     title: 'Chi legge',
-                    values: options.readers,
+                    values: listen ? options.readers : const [],
                     selected: _reader,
                     label: (v) => v,
                     onSelected: (v) => setState(() => _reader = v),

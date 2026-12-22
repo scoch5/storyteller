@@ -22,6 +22,9 @@ class Kiosk {
 
   Future<bool> unlock() => _call('unlock');
 
+  /// Tiene acceso lo schermo, per esempio mentre si legge.
+  Future<void> keepAwake(bool on) => _call(on ? 'keepAwake' : 'letSleep');
+
   Future<bool> _call(String method) async {
     try {
       return await _channel.invokeMethod<bool>(method) ?? false;

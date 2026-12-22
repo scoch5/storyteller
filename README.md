@@ -5,11 +5,13 @@ Il progetto e il bundle id si chiamano ancora `storyteller`: cambiano solo il no
 App per far ascoltare storie audio ai bambini in autonomia. Flutter, iOS ora e Android poi.
 
 - **Schermata del bambino**: copertine grandi con titolo, durata e segni di voto e ascolto; si tocca e si apre la pagina della storia.
-- **Pagina della storia**: abstract, durata, età, genere, voto (mi piace / non mi piace), "già ascoltata" e pulsante per ascoltare. Se l'ascolto era stato interrotto si può continuare o ricominciare da capo.
-- **Durante l'ascolto**: schermo nero con titolo e lettore in cima, tre pulsanti scuri (Stop, Play/Pausa, Avanti) e linea di avanzamento con tempo trascorso e rimanente (si trascina per andare avanti o indietro; un semplice tocco non fa nulla). Lo schermo si spegne da solo come sempre, l'audio continua. A fine storia si torna alla sua pagina: il player non passa mai da solo alla successiva.
+- **Pagina della storia**: abstract, durata, età, genere, voto (mi piace / non mi piace), "già ascoltata" e pulsanti per ascoltare o leggere. Se l'ascolto era stato interrotto si può continuare o ricominciare da capo.
+- **Durante l'ascolto**: schermo nero con titolo e lettore in cima, un solo pulsante grande (Play/Pausa), una X in alto a sinistra per uscire e linea di avanzamento con tempo trascorso e rimanente (si trascina per andare avanti o indietro; un semplice tocco non fa nulla). Lo schermo si spegne da solo come sempre, l'audio continua. A fine storia si torna alla sua pagina: il player non passa mai da solo alla successiva.
+- **Lettura**: il testo della storia a tutto schermo, con due pulsanti per ingrandirlo o rimpicciolirlo. Lo schermo resta acceso finché si legge e torna a spegnersi dopo 5 minuti senza tocchi. Leggere non consuma la sessione di ascolto e resta possibile anche quando è finita.
 - **Ricerca**: lente in alto a sinistra. Testo libero, più filtri per età, durata, lettore, genere e "Le mie storie" (preferite, da ascoltare, da finire, già ascoltate, non piaciute).
-- **Area genitori**: lucchetto in alto a destra, da tenere premuto 3 secondi (il conto alla rovescia appare al centro, dove il dito non lo copre), poi PIN. Qui si scaricano le storie, si avvia una sessione di ascolto, si gestisce il blocco dell'app e si cambia il PIN.
-- **Sessione di ascolto** (facoltativa): il genitore abilita un tot di minuti o di storie; dopo serve il PIN per avviarne un'altra. I minuti contano solo l'ascolto e la storia in corso arriva comunque alla fine. Una storia conta dopo 30 secondi e, se interrotta, si riprende senza contarla di nuovo. Chiudere l'app non azzera la sessione.
+- **Area genitori**: lucchetto in alto a destra, da tenere premuto 3 secondi (il conto alla rovescia appare al centro, dove il dito non lo copre), poi PIN. Un tocco veloce mostra solo come si fa. Qui si scaricano le storie, si avvia una sessione di ascolto, si gestisce il blocco dell'app e si cambia il PIN.
+- **Ascolto, lettura o entrambi**: lo sceglie il genitore. Con la sola lettura spariscono audio, durata, lettore e sessione; con il solo ascolto sparisce il pulsante "Leggi".
+- **Sessione di ascolto** (facoltativa): il genitore abilita un tot di minuti o di storie; dopo serve il PIN per avviarne un'altra. I minuti contano solo l'ascolto e la storia in corso arriva comunque alla fine. Una storia conta dopo 30 secondi e, se interrotta, si riprende senza contarla di nuovo. Chiudere l'app non azzera la sessione. Toccando "Ancora 1 storia" una finestra spiega cosa resta e, col PIN, permette di cambiare o togliere il limite.
 - **Voti e ascolti** restano solo sul dispositivo. Una storia diventa "già ascoltata" quando arriva alla fine; il punto di ripresa si salva ogni 5 secondi e quando ci si ferma.
 - **Offline**: le storie si scaricano una volta e poi si ascoltano senza internet.
 
@@ -36,11 +38,12 @@ Esempio in [`catalog-example/catalog.json`](catalog-example/catalog.json).
 | `ageMin`, `ageMax` | no | età consigliata in anni, numeri interi da 0 a 18, estremi compresi. Se manca uno dei due, da quella parte non c'è limite |
 | `duration` | no | durata in secondi, numero intero. Nell'app diventa minuti arrotondati, usati anche dal filtro (meno di 3, da 3 a 5, più di 5) |
 | `abstract` | no | un paio di frasi che aiutano a scegliere la storia |
+| `text` | no | testo da leggere, paragrafi separati da una riga vuota (`\n\n`). Se manca, il pulsante "Leggi" non compare |
 | `version` | no | numero intero, parte da 1. **Aumentalo quando sostituisci l'audio o la copertina**, altrimenti l'app non li riscarica |
 
 Funzionamento dell'aggiornamento:
 
-- Titolo, lettore, genere, età, durata e abstract si aggiornano anche senza aumentare `version`.
+- Titolo, lettore, genere, età, durata, abstract e testo si aggiornano anche senza aumentare `version`.
 - L'ordine nel catalogo è l'ordine sullo schermo.
 - Le storie tolte dal catalogo vengono cancellate dal dispositivo.
 - Se un download fallisce resta la versione precedente.
@@ -95,10 +98,10 @@ lib/
     listening_log.dart   voti, storie già ascoltate, punto di ripresa
     listening_session.dart  sessione a minuti o a storie
     story_player.dart    riproduzione (just_audio + just_audio_background)
-    settings.dart        URL catalogo, PIN (hash con salt)
+    settings.dart        URL catalogo, ascolto o lettura, grandezza del testo, PIN (hash con salt)
     kiosk.dart           canale nativo per Accesso Guidato / blocco app
-  screens/               home, ricerca, pagina della storia, player, sessione, area genitori, PIN
-  widgets/               tastierino PIN, copertina, pulsante "tieni premuto"
+  screens/               home, ricerca, pagina della storia, lettura, player, sessione, area genitori, PIN
+  widgets/               tastierino PIN, copertina, pulsante "tieni premuto", stato della sessione
 ios/Runner/AppDelegate.swift      canale nativo iOS (Accesso Guidato)
 android/.../MainActivity.kt       canale nativo Android (startLockTask)
 ```

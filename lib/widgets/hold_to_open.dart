@@ -1,9 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 
 /// Pulsante che si attiva solo tenendolo premuto per qualche secondo.
-/// Un tocco veloce del bambino non fa nulla. L'avanzamento appare al centro
+/// Un tocco veloce spiega soltanto come si fa. L'avanzamento appare al centro
 /// dello schermo, perché il pollice copre il pulsante.
 class HoldToOpen extends StatefulWidget {
   const HoldToOpen({
@@ -11,6 +13,7 @@ class HoldToOpen extends StatefulWidget {
     required this.onOpen,
     required this.child,
     required this.label,
+    required this.hint,
     this.duration = const Duration(seconds: 3),
   });
 
@@ -19,6 +22,11 @@ class HoldToOpen extends StatefulWidget {
 
   /// Cosa si sta per aprire, mostrato mentre si tiene premuto.
   final String label;
+
+  /// Spiegazione che appare per qualche secondo dopo un tocco veloce.
+  final String hint;
+  static const hintTime = Duration(seconds: 4);
+
   final Duration duration;
 
   @override
@@ -28,29 +36,40 @@ class HoldToOpen extends StatefulWidget {
 class _HoldToOpenState extends State<HoldToOpen>
     with SingleTickerProviderStateMixin {
   final _overlay = OverlayPortalController();
+
+  /// Attivo mentre si legge la spiegazione.
+  Timer? _hint;
   late final AnimationController _controller =
       AnimationController(vsync: this, duration: widget.duration)
         ..addStatusListener((status) {
           if (status == AnimationStatus.completed) {
-            _release();
+            _controller.reset();
+            _overlay.hide();
             widget.onOpen();
           }
         });
 
   @override
   void dispose() {
+    _hint?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
   void _press() {
+    _hint?.cancel();
+    _hint = null;
     _overlay.show();
     _controller.forward(from: 0);
   }
 
   void _release() {
+    if (!_controller.isAnimating) return; // si è già aperta
+    _hint = Timer(HoldToOpen.hintTime, () {
+      _hint = null;
+      _overlay.hide();
+    });
     _controller.reset();
-    _overlay.hide();
   }
 
   @override
@@ -65,7 +84,8 @@ class _HoldToOpenState extends State<HoldToOpen>
         overlayChildBuilder: (context) => IgnorePointer(
           child: AnimatedBuilder(
             animation: _controller,
-            builder: (context, _) => _countdown(),
+            builder: (context, _) =>
+                _hint == null ? _countdown() : _explanation(),
           ),
         ),
         child: SizedBox.square(
@@ -75,6 +95,38 @@ class _HoldToOpenState extends State<HoldToOpen>
       ),
     );
   }
+
+  Widget _explanation() => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Material(
+            color: AppColors.card,
+            elevation: 12,
+            shadowColor: Colors.black,
+            borderRadius: BorderRadius.circular(28),
+            child: Padding(
+              padding: const EdgeInsets.all(28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.lock_outline,
+                      size: 44, color: AppColors.accent),
+                  const SizedBox(height: 16),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      widget.hint,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          fontSize: 19, height: 1.4, color: AppColors.text),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 
   Widget _countdown() {
     final value = _controller.value;

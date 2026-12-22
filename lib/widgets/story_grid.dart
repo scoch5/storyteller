@@ -30,7 +30,7 @@ class StoryGrid extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context);
     final base = DefaultTextStyle.of(context).style;
     return ListenableBuilder(
-      listenable: state.log,
+      listenable: Listenable.merge([state.log, state.settings]),
       builder: (context, _) => SliverLayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.crossAxisExtent;
@@ -40,7 +40,8 @@ class StoryGrid extends StatelessWidget {
           // Altezza del titolo più lungo: si leggono tutti per intero e le
           // schede restano allineate.
           final caption = StoryCard.captionHeight(
-              stories, cardWidth, scaler, base);
+              stories, cardWidth, scaler, base,
+              length: state.settings.mode.canListen);
           return SliverGrid.builder(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
@@ -88,7 +89,8 @@ class StoryCard extends StatelessWidget {
   );
 
   static double captionHeight(List<Story> stories, double cardWidth,
-      TextScaler scaler, TextStyle base) {
+      TextScaler scaler, TextStyle base,
+      {required bool length}) {
     double measure(String text, TextStyle style) {
       final painter = TextPainter(
         text: TextSpan(text: text, style: base.merge(style)),
@@ -105,16 +107,17 @@ class StoryCard extends StatelessWidget {
     for (final s in stories) {
       title = math.max(title, measure(s.title, _titleStyle));
     }
-    final length = stories.any((s) => s.info.minutes != null)
+    final lengthHeight = length && stories.any((s) => s.info.minutes != null)
         ? 4 + measure('0 min', _lengthStyle)
         : 0.0;
-    return (title + length + _padding.vertical).ceilToDouble() + 1;
+    return (title + lengthHeight + _padding.vertical).ceilToDouble() + 1;
   }
 
   @override
   Widget build(BuildContext context) {
     final note = state.log.of(story.id);
-    final minutes = story.info.minutes;
+    final listen = state.settings.mode.canListen;
+    final minutes = listen ? story.info.minutes : null;
     return Material(
       color: AppColors.card,
       borderRadius: BorderRadius.circular(28),
@@ -129,8 +132,9 @@ class StoryCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   StoryCover(library: state.library, story: story),
-                  Positioned(top: 10, right: 10, child: _Badges(note: note)),
-                  if (_progress(note) case final value?)
+                  Positioned(top: 10, right: 10, child: _Badges(note: note, listen: listen)),
+                  if (listen)
+                    if (_progress(note) case final value?)
                     Align(
                       alignment: Alignment.bottomCenter,
                       child: LinearProgressIndicator(
@@ -178,15 +182,17 @@ class StoryCard extends StatelessWidget {
 }
 
 class _Badges extends StatelessWidget {
-  const _Badges({required this.note});
+  const _Badges({required this.note, required this.listen});
 
   final StoryNote note;
+  final bool listen;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        if (note.heard) _badge(Icons.check_rounded, 'Già ascoltata'),
+        if (note.heard) 
+          _badge(Icons.check_rounded, listen ? 'Già ascoltata' : 'Già letta'),
         if (note.vote == StoryVote.like)
           _badge(Icons.favorite_rounded, 'Preferita'),
         if (note.vote == StoryVote.dislike)

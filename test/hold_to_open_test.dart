@@ -11,13 +11,14 @@ void main() {
         child: HoldToOpen(
           onOpen: () => opened++,
           label: 'Area genitori',
+          hint: 'Tieni premuto',
           child: const Icon(Icons.lock_outline),
         ),
       ),
     ));
     final lock = t.getRect(find.byType(HoldToOpen));
 
-    // Rilasciato prima del tempo: sparisce e non apre.
+    // Rilasciato prima del tempo: non apre, spiega come si fa e sparisce.
     var finger = await t.startGesture(lock.center);
     await t.pump(const Duration(milliseconds: 200));
     await t.pump(const Duration(milliseconds: 1500));
@@ -26,8 +27,12 @@ void main() {
     expect(t.getRect(find.byType(CircularProgressIndicator)).overlaps(lock),
         isFalse);
     await finger.up();
-    await t.pumpAndSettle();
+    await t.pump();
     expect(find.text('Area genitori'), findsNothing);
+    expect(find.text('Tieni premuto'), findsOneWidget);
+    await t.pump(HoldToOpen.hintTime);
+    await t.pump();
+    expect(find.text('Tieni premuto'), findsNothing);
     expect(opened, 0);
 
     finger = await t.startGesture(lock.center);
@@ -37,5 +42,7 @@ void main() {
     expect(opened, 1);
     expect(find.text('Area genitori'), findsNothing);
     await finger.up();
+    await t.pump();
+    expect(find.text('Tieni premuto'), findsNothing);
   });
 }

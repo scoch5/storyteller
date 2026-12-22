@@ -6,8 +6,9 @@ import '../models/story.dart';
 import '../theme.dart';
 import '../widgets/playback_progress.dart';
 
-/// Durante l'ascolto: schermo nero, titolo, tre pulsanti grandi e scuri
-/// e avanzamento, tutto in grigio per non attirare lo sguardo.
+/// Durante l'ascolto: schermo nero, titolo, pausa e avanzamento, tutto in
+/// grigio per non attirare lo sguardo. Si esce con la X in alto, lontana dal
+/// pulsante di pausa.
 /// Lo schermo si spegne da solo come al solito, l'audio continua.
 class PlayerScreen extends StatefulWidget {
   const PlayerScreen({super.key, required this.state});
@@ -31,7 +32,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.dispose();
   }
 
-  /// A fine storia (o dopo Stop) si torna alla pagina della storia.
+  /// A fine storia (o uscendo) si torna alla pagina della storia.
   void _onPlayerChanged() {
     if (widget.state.player.current == null && mounted) {
       Navigator.of(context).maybePop();
@@ -42,7 +43,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Widget build(BuildContext context) {
     final player = widget.state.player;
     return PopScope(
-      // Il tasto indietro di Android equivale a Stop.
+      // Il tasto indietro di Android equivale alla X.
       onPopInvokedWithResult: (didPop, _) {
         if (didPop && player.current != null) player.stop();
       },
@@ -51,44 +52,57 @@ class _PlayerScreenState extends State<PlayerScreen> {
         body: SafeArea(
           child: Column(
             children: [
-              const SizedBox(height: 24),
-              ListenableBuilder(
-                listenable: player,
-                builder: (context, _) => _StoryHeading(story: player.current),
+              Stack(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(76, 18, 76, 0),
+                    child: Center(
+                      child: ListenableBuilder(
+                        listenable: player,
+                        builder: (context, _) =>
+                            _StoryHeading(story: player.current),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: IconButton(
+                      tooltip: 'Esci',
+                      iconSize: 30,
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(56, 56),
+                        backgroundColor: AppColors.playerButton,
+                        foregroundColor: AppColors.playerIcon,
+                      ),
+                      onPressed: player.stop,
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ),
+                ],
               ),
-              const Spacer(),
-              StreamBuilder<PlayerState>(
-                stream: player.stateStream,
-                builder: (context, snapshot) {
-                  final playing = snapshot.data?.playing ?? false;
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _PlayerButton(
-                        icon: Icons.stop_rounded,
-                        label: 'Stop',
-                        size: 84,
-                        onPressed: player.stop,
-                      ),
-                      _PlayerButton(
-                        icon: playing
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                        label: playing ? 'Pausa' : 'Play',
-                        size: 132,
-                        onPressed: player.togglePlayPause,
-                      ),
-                      _PlayerButton(
-                        icon: Icons.skip_next_rounded,
-                        label: 'Avanti',
-                        size: 84,
-                        onPressed: player.next,
-                      ),
-                    ],
-                  );
-                },
+              Expanded(
+                child: Center(
+                  // Si rimpicciolisce se lo schermo è basso.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: StreamBuilder<PlayerState>(
+                      stream: player.stateStream,
+                      builder: (context, snapshot) {
+                        final playing = snapshot.data?.playing ?? false;
+                        return _PlayerButton(
+                          icon: playing
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          label: playing ? 'Pausa' : 'Play',
+                          size: 148,
+                          onPressed: player.togglePlayPause,
+                        );
+                      },
+                    ),
+                  ),
+                ),
               ),
-              const Spacer(),
               StreamBuilder<Duration>(
                 stream: player.positionStream,
                 builder: (context, snapshot) => PlaybackProgress(
@@ -151,36 +165,30 @@ class _StoryHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reader = story?.info.reader;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: Column(
-        children: [
-          Text(
-            story?.title ?? '',
-            textAlign: TextAlign.center,
-            maxLines: 4,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: AppColors.playerText,
-              fontSize: 24,
-              fontWeight: FontWeight.w600,
-            ),
+    return Column(
+      children: [
+        Text(
+          story?.title ?? '',
+          textAlign: TextAlign.center,
+          maxLines: 4,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: AppColors.playerText,
+            fontSize: 24,
+            fontWeight: FontWeight.w600,
           ),
-          if (reader != null) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Legge $reader',
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppColors.playerText,
-                fontSize: 17,
-              ),
-            ),
-          ],
+        ),
+        if (reader != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            'Legge $reader',
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: AppColors.playerText, fontSize: 17),
+          ),
         ],
-      ),
+      ],
     );
   }
 }

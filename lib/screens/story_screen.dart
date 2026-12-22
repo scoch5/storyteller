@@ -5,12 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../models/story.dart';
 import '../services/listening_log.dart';
+import '../services/settings.dart';
 import '../theme.dart';
 import '../widgets/playback_progress.dart';
+import '../widgets/session_info.dart';
 import '../widgets/story_cover.dart';
-import 'pin_gate_screen.dart';
 import 'player_screen.dart';
-import 'session_screen.dart';
+import 'reading_screen.dart';
 
 /// Pagina della storia: di cosa parla, il voto e i pulsanti per ascoltarla.
 class StoryScreen extends StatefulWidget {
@@ -25,38 +26,9 @@ class StoryScreen extends StatefulWidget {
 
 class _StoryScreenState extends State<StoryScreen> {
   AppState get state => widget.state;
+  StoryMode get _mode => state.settings.mode;
 
-  /// Con "Avanti" nel player la storia cambia: a fine ascolto si torna alla
-  /// pagina di quella ascoltata per ultima.
-  late Story story = widget.story;
-
-  @override
-  void initState() {
-    super.initState();
-    state.player.addListener(_follow);
-  }
-
-  @override
-  void dispose() {
-    state.player.removeListener(_follow);
-    super.dispose();
-  }
-
-  void _follow() {
-    final current = state.player.current;
-    if (current != null && current != story) setState(() => story = current);
-  }
-
-  /// Sessione finita: PIN e poi una sessione nuova.
-  Future<void> _renewSession() async {
-    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
-      builder: (_) => PinGateScreen(settings: state.settings),
-    ));
-    if (ok != true || !mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => SessionScreen(session: state.session),
-    ));
-  }
+  Story get story => widget.story;
 
   void _play(BuildContext context, {Duration from = Duration.zero}) {
     state.player.play(story, from: from);
@@ -65,10 +37,16 @@ class _StoryScreenState extends State<StoryScreen> {
     ));
   }
 
+  void _read() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ReadingScreen(state: state, story: story),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([state.log, state.session]),
+      listenable: Listenable.merge([state.log, state.session, state.settings]),
       builder: (context, _) {
         final note = state.log.of(story.id);
         return Scaffold(
@@ -144,7 +122,8 @@ class _StoryScreenState extends State<StoryScreen> {
   Widget _details(StoryNote note, EdgeInsets inset, {double? coverSize}) {
     final info = story.info;
     final facts = [
-      if (info.minutes case final m?) '$m min',
+      if (_mode.canListen)
+        if (info.minutes case final m?) '$m min',
       ?info.ageLabel,
       ?info.genre,
     ];
@@ -169,7 +148,7 @@ class _StoryScreenState extends State<StoryScreen> {
                   color: AppColors.text,
                 ),
               ),
-              if (info.reader != null) ...[
+              if (info.reader != null && _mode.canListen) ...[
                 const SizedBox(height: 8),
                 Text(
                   'Legge ${info.reader}',
@@ -218,7 +197,7 @@ class _StoryScreenState extends State<StoryScreen> {
                   ),
                   _Mark(
                     icon: Icons.check_rounded,
-                    label: 'Già ascoltata',
+                    label: _mode.canListen ? 'Già ascoltata' : 'Già letta',
                     selected: note.heard,
                     onTap: () => state.log.setHeard(story.id, !note.heard),
                   ),
@@ -231,11 +210,46 @@ class _StoryScreenState extends State<StoryScreen> {
     );
   }
 
+  Widget _main(IconData icon, String label, VoidCallback onPressed) =>
+      FilledButton.icon(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(64),
+          backgroundColor: AppColors.accent,
+          foregroundColor: AppColors.background,
+          textStyle:
+              const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+        ),
+        onPressed: onPressed,
+        icon: Icon(icon, size: 32),
+        label: Text(label),
+      );
+
+  Widget _secondary(IconData icon, String label, VoidCallback onPressed) =>
+      TextButton.icon(
+        style: TextButton.styleFrom(
+          minimumSize: const Size.fromHeight(52),
+          foregroundColor: AppColors.text,
+          textStyle: const TextStyle(fontSize: 19),
+        ),
+        onPressed: onPressed,
+        icon: Icon(icon, size: 26),
+        label: Text(label),
+      );
+
   /// Sempre visibili in basso, anche con un abstract lungo.
   Widget _playButtons(BuildContext context, StoryNote note) {
     final from = note.position;
     final allowed = state.session.allows(story.id);
     final bars = MediaQuery.paddingOf(context);
+    final listen = _mode.canListen;
+    // Leggere non consuma la sessione di ascolto: resta sempre possibile.
+    final read = _mode.canRead && story.info.text != null;
+    final more = [
+      if (listen && from != null && allowed)
+        _secondary(Icons.replay_rounded, 'Da capo', () => _play(context)),
+      if (listen && read)
+        _secondary(Icons.menu_book_rounded, 'Leggi', _read),
+    ];
     return Container(
       padding: EdgeInsets.fromLTRB(
           24 + bars.left, 40, 24 + bars.right, 16 + bars.bottom),
@@ -259,46 +273,33 @@ class _StoryScreenState extends State<StoryScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (state.session.label case final label?) ...[
-                Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16, color: AppColors.text),
-                ),
+              if (listen && state.session.active) ...[
+                Center(child: SessionPill(state: state)),
                 const SizedBox(height: 8),
               ],
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(64),
-                  backgroundColor: AppColors.accent,
-                  foregroundColor: AppColors.background,
-                  textStyle: const TextStyle(
-                      fontSize: 22, fontWeight: FontWeight.w700),
+              if (listen)
+                _main(
+                  allowed ? Icons.play_arrow_rounded : Icons.lock_rounded,
+                  !allowed
+                      ? 'Chiedi a un grande'
+                      : from == null
+                          ? 'Ascolta'
+                          : 'Continua da ${formatTime(from)}',
+                  allowed
+                      ? () => _play(context, from: from ?? Duration.zero)
+                      : () => changeSession(context, state),
+                )
+              else if (read)
+                _main(Icons.menu_book_rounded, 'Leggi', _read)
+              else
+                const Text(
+                  'Questa storia non si può ancora leggere.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 18, color: AppColors.text),
                 ),
-                onPressed: allowed
-                    ? () => _play(context, from: from ?? Duration.zero)
-                    : _renewSession,
-                icon: Icon(
-                    allowed ? Icons.play_arrow_rounded : Icons.lock_rounded,
-                    size: allowed ? 36 : 28),
-                label: Text(!allowed
-                    ? 'Chiedi a un grande'
-                    : from == null
-                        ? 'Ascolta'
-                        : 'Continua da ${formatTime(from)}'),
-              ),
-              if (from != null && allowed) ...[
+              if (more.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                TextButton.icon(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
-                    foregroundColor: AppColors.text,
-                    textStyle: const TextStyle(fontSize: 19),
-                  ),
-                  onPressed: () => _play(context),
-                  icon: const Icon(Icons.replay_rounded, size: 26),
-                  label: const Text('Ricomincia da capo'),
-                ),
+                Row(children: [for (final b in more) Expanded(child: b)]),
               ],
             ],
           ),

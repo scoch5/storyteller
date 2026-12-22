@@ -21,13 +21,17 @@ enum LengthRange {
 /// Filtri su quello che il dispositivo ricorda dell'ascolto.
 enum ListeningFilter {
   liked('Preferite'),
-  unheard('Da ascoltare'),
+  unheard('Da ascoltare', 'Da leggere'),
   started('Da finire'),
-  heard('Già ascoltate'),
+  heard('Già ascoltate', 'Già lette'),
   disliked('Non mi piacciono');
 
-  const ListeningFilter(this.label);
+  const ListeningFilter(this.label, [String? reading])
+      : readingLabel = reading ?? label;
   final String label;
+
+  /// Quando le storie si possono solo leggere.
+  final String readingLabel;
 
   bool matches(StoryNote note) => switch (this) {
         liked => note.vote == StoryVote.like,

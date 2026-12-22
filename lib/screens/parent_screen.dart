@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../services/library.dart';
+import '../services/settings.dart';
 import '../theme.dart';
 import 'pin_setup_screen.dart';
 import 'session_screen.dart';
@@ -101,6 +102,7 @@ class _ParentScreenState extends State<ParentScreen>
   @override
   Widget build(BuildContext context) {
     final library = widget.state.library;
+    final settings = widget.state.settings;
     final kiosk = widget.state.kiosk;
 
     return Scaffold(
@@ -111,10 +113,39 @@ class _ParentScreenState extends State<ParentScreen>
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
         children: [
-          const _Section('Ascolto'),
+          const _Section('Ascolto e lettura'),
           ListenableBuilder(
-            listenable: widget.state.session,
+            listenable: settings,
+            builder: (context, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SegmentedButton<StoryMode>(
+                  showSelectedIcon: false,
+                  segments: [
+                    for (final m in StoryMode.values)
+                      ButtonSegment(value: m, label: Text(m.label)),
+                  ],
+                  selected: {settings.mode},
+                  onSelectionChanged: (v) => settings.setMode(v.single),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  switch (settings.mode) {
+                    StoryMode.listen => 'Le storie si possono solo ascoltare.',
+                    StoryMode.read => 'Le storie si possono solo leggere, '
+                        'senza audio e senza limiti di sessione.',
+                    StoryMode.both =>
+                      'Ogni storia si può ascoltare o leggere.',
+                  },
+                  style: const TextStyle(color: AppColors.textDim),
+                ),
+              ],
+            ),
+          ),
+          ListenableBuilder(
+            listenable: Listenable.merge([widget.state.session, settings]),
             builder: (context, _) => ListTile(
+              enabled: settings.mode.canListen,
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.hourglass_bottom_rounded,
                   color: AppColors.accent),
@@ -157,7 +188,7 @@ class _ParentScreenState extends State<ParentScreen>
               library.stories.isEmpty
                   ? 'Nessuna storia sul dispositivo.'
                   : '${library.stories.length} storie sul dispositivo, '
-                      'ascoltabili anche senza internet.',
+                      'disponibili anche senza internet.',
               style: const TextStyle(color: AppColors.textDim),
             ),
           ),

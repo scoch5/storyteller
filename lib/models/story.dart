@@ -10,6 +10,7 @@ class StoryInfo {
     this.ageMax,
     this.duration,
     this.abstract,
+    this.text,
   });
 
   /// Chi legge la storia.
@@ -25,6 +26,14 @@ class StoryInfo {
 
   /// Due righe che aiutano a scegliere la storia.
   final String? abstract;
+
+  /// Testo da leggere; i paragrafi sono separati da una riga vuota.
+  final String? text;
+
+  List<String> get paragraphs => [
+        for (final p in (text ?? '').split(RegExp(r'\n\s*\n')))
+          if (p.trim().isNotEmpty) p.trim(),
+      ];
 
   /// Durata arrotondata al minuto (mai zero): è quella mostrata e filtrata.
   int? get minutes {
@@ -56,6 +65,7 @@ class StoryInfo {
         if (ageMax != null) 'ageMax': ageMax,
         if (duration != null) 'duration': duration!.inSeconds,
         if (abstract != null) 'abstract': abstract,
+        if (text != null) 'text': text,
       };
 
   /// I valori non validi vengono ignorati: un errore qui non deve far
@@ -75,6 +85,7 @@ class StoryInfo {
       duration:
           seconds is int && seconds > 0 ? Duration(seconds: seconds) : null,
       abstract: _text(json['abstract']),
+      text: _text(json['text']),
     );
   }
 

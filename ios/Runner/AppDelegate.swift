@@ -37,6 +37,9 @@ final class KioskPlugin: NSObject, FlutterPlugin {
       UIAccessibility.requestGuidedAccessSession(enabled: call.method == "lock") { ok in
         DispatchQueue.main.async { result(ok) }
       }
+    case "keepAwake", "letSleep":
+      UIApplication.shared.isIdleTimerDisabled = call.method == "keepAwake"
+      result(true)
     default:
       result(FlutterMethodNotImplemented)
     }

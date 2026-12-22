@@ -2,6 +2,7 @@ package net.dueper.storyteller
 
 import android.app.ActivityManager
 import android.content.Context
+import android.view.WindowManager
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -17,6 +18,14 @@ class MainActivity : AudioServiceActivity() {
                     "isLocked" -> result.success(isLocked())
                     "lock" -> result.success(runCatching { startLockTask() }.isSuccess)
                     "unlock" -> result.success(runCatching { stopLockTask() }.isSuccess)
+                    "keepAwake" -> {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        result.success(true)
+                    }
+                    "letSleep" -> {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        result.success(true)
+                    }
                     else -> result.notImplemented()
                 }
             }

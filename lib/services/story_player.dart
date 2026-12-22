@@ -64,7 +64,7 @@ class StoryPlayer extends ChangeNotifier {
       if (_current == story) await stop();
       return;
     }
-    // Nel frattempo si può aver premuto Stop o scelto un'altra storia.
+    // Nel frattempo si può essere usciti o aver scelto un'altra storia.
     if (_current != story) return;
     _loaded = true;
     // Non si attende: il future di play() finisce solo alla pausa.
@@ -93,14 +93,6 @@ class StoryPlayer extends ChangeNotifier {
     await _player.stop();
     _current = null;
     notifyListeners();
-  }
-
-  /// Storia successiva dell'elenco; dopo l'ultima ricomincia dalla prima.
-  Future<void> next() async {
-    final stories = _library.stories;
-    if (stories.isEmpty) return stop();
-    final i = stories.indexWhere((s) => s.id == _current?.id);
-    await play(stories[(i + 1) % stories.length]);
   }
 
   void _tick() {

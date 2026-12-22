@@ -5,6 +5,19 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Come si usano le storie, scelto dal genitore.
+enum StoryMode {
+  listen('Ascolto'),
+  read('Lettura'),
+  both('Entrambi');
+
+  const StoryMode(this.label);
+  final String label;
+
+  bool get canListen => this != read;
+  bool get canRead => this != listen;
+}
+
 class Settings extends ChangeNotifier {
   Settings(this._prefs);
 
@@ -19,6 +32,31 @@ class Settings extends ChangeNotifier {
 
   Future<void> setCatalogUrl(String value) async {
     await _prefs.setString('catalogUrl', value.trim());
+    notifyListeners();
+  }
+
+  // Ascolto e lettura -----------------------------------------------------
+
+  StoryMode get mode =>
+      StoryMode.values.asNameMap()[_prefs.getString('storyMode')] ??
+      StoryMode.both;
+
+  Future<void> setMode(StoryMode value) async {
+    await _prefs.setString('storyMode', value.name);
+    notifyListeners();
+  }
+
+  // Lettura ---------------------------------------------------------------
+
+  static const readingSizes = <double>[20, 24, 28, 34, 40];
+
+  /// Posizione in [readingSizes] della grandezza scelta per il testo.
+  int get readingSize =>
+      (_prefs.getInt('readingSize') ?? 1).clamp(0, readingSizes.length - 1);
+
+  Future<void> setReadingSize(int value) async {
+    await _prefs.setInt(
+        'readingSize', value.clamp(0, readingSizes.length - 1));
     notifyListeners();
   }
 

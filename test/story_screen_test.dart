@@ -1,11 +1,14 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:storyteller/app_state.dart';
 import 'package:storyteller/models/story.dart';
 import 'package:storyteller/screens/home_screen.dart';
+import 'package:storyteller/screens/parent_screen.dart';
+import 'package:storyteller/screens/reading_screen.dart';
 import 'package:storyteller/screens/search_screen.dart';
 import 'package:storyteller/screens/story_screen.dart';
 import 'package:storyteller/services/kiosk.dart';
@@ -65,6 +68,7 @@ const story = Story(
     ageMax: 6,
     duration: Duration(seconds: 179),
     abstract: 'Lilla è una lucciola con un segreto.',
+    text: 'C’era una volta una lucciola.\n\nSi chiamava Lilla.',
   ),
 );
 const other = Story(
@@ -103,7 +107,7 @@ void main() {
     expect(find.text(longTitle), findsOneWidget);
     expect(find.text('Lilla è una lucciola con un segreto.'), findsOneWidget);
     expect(find.text('3 min  ·  3–6 anni  ·  Buonanotte'), findsOneWidget);
-    expect(find.text('Ricomincia da capo'), findsNothing);
+    expect(find.text('Da capo'), findsNothing);
 
     await t.tap(find.text('Ascolta'));
     expect(player.starts, [Duration.zero]);
@@ -119,7 +123,7 @@ void main() {
     await t.pumpAndSettle();
     await player.stop(); // da solo torna alla pagina della storia
     await t.pumpAndSettle();
-    await t.tap(find.text('Ricomincia da capo'));
+    await t.tap(find.text('Da capo'));
     expect(player.starts, [at, Duration.zero]);
   });
 
@@ -180,6 +184,7 @@ void main() {
       () => HomeScreen(state: state),
       () => SearchScreen(state: state),
       () => StoryScreen(state: state, story: story),
+      () => ReadingScreen(state: state, story: story),
     ]) {
       t.view.padding = const FakeViewPadding(top: 59, bottom: 34);
       await pump(t, home);
@@ -199,21 +204,69 @@ void main() {
     t.view.padding = const FakeViewPadding(top: 59, bottom: 34);
     await pump(t, () => StoryScreen(state: state, story: story));
     final button = t.getRect(find.text('Ascolta'));
-    expect(button.top, greaterThan(700));
-    expect(button.bottom, lessThan(844 - 34));
+    final read = t.getRect(find.text('Leggi'));
+    expect(button.top, greaterThan(650));
+    expect(read.top, greaterThan(button.bottom));
+    expect(read.bottom, lessThan(844 - 34));
   });
 
-  testWidgets('finita la storia si torna alla pagina di quella ascoltata',
-      (t) async {
+  testWidgets('finita la storia si torna alla sua pagina', (t) async {
     await pump(t, () => StoryScreen(state: state, story: story));
     await t.tap(find.text('Ascolta'));
     await t.pumpAndSettle();
     expect(find.byType(StoryScreen), findsNothing);
-    await player.play(other); // "Avanti"
     await player.stop();
     await t.pumpAndSettle();
     expect(find.byType(StoryScreen), findsOneWidget);
-    expect(find.text('Altra'), findsOneWidget);
+  });
+
+  for (final size in const [Size(320, 568), Size(568, 320), Size(1024, 768)]) {
+    testWidgets('player a $size: solo pausa e la X per uscire', (t) async {
+      await pump(t, () => StoryScreen(state: state, story: story), size: size);
+      await t.tap(find.text('Ascolta'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.skip_next_rounded), findsNothing);
+      expect(find.byIcon(Icons.stop_rounded), findsNothing);
+      await t.tap(find.byTooltip('Esci'));
+      await t.pumpAndSettle();
+      expect(player.current, isNull);
+      expect(find.byType(StoryScreen), findsOneWidget);
+    });
+  }
+
+  testWidgets('toccando quanto resta si spiega e, col PIN, si cambia',
+      (t) async {
+    await pump(t, () => HomeScreen(state: state), size: const Size(320, 568));
+    await state.settings.setPin('1234');
+    await state.session.start(SessionKind.stories, 1);
+    await t.pump();
+    await t.tap(find.text('Ancora 1 storia'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('dopo 30 secondi'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.tap(find.text('Ho capito'));
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+
+    await t.tap(find.text('Ancora 1 storia'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Cambia'));
+    await t.pumpAndSettle();
+    for (final n in ['1', '2', '3', '4']) {
+      await t.tap(find.text(n));
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+    await t.drag(find.byType(ListView), const Offset(0, -2000));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Nessun limite'));
+    await t.pump();
+    await t.tap(find.text('Ascolto senza limite'));
+    await t.pumpAndSettle();
+    expect(state.session.active, isFalse);
+    expect(find.text('Ancora 1 storia'), findsNothing);
   });
 
   testWidgets('sessione finita: serve il PIN per una nuova', (t) async {
@@ -243,6 +296,114 @@ void main() {
     expect(find.text('Ancora 2 storie'), findsOneWidget);
     await t.tap(find.text('Ascolta'));
     expect(player.starts, [Duration.zero]);
+  });
+
+  testWidgets('si legge anche a sessione finita, senza consumarla', (t) async {
+    await pump(t, () => StoryScreen(state: state, story: story));
+    await state.session.start(SessionKind.stories, 1);
+    state.session.finished('altra');
+    await t.pump();
+    await t.tap(find.text('Leggi'));
+    await t.pumpAndSettle();
+    expect(find.text('Si chiamava Lilla.'), findsOneWidget);
+    expect(player.starts, isEmpty);
+    await t.tap(find.byTooltip('Indietro'));
+    await t.pumpAndSettle();
+    expect(find.byType(StoryScreen), findsOneWidget);
+  });
+
+  testWidgets('senza testo non c\'è "Leggi"', (t) async {
+    await pump(t, () => StoryScreen(state: state, story: other));
+    expect(find.text('Ascolta'), findsOneWidget);
+    expect(find.text('Leggi'), findsNothing);
+  });
+
+  testWidgets('la grandezza del testo cambia, resta salvata e ha due estremi',
+      (t) async {
+    await pump(t, () => ReadingScreen(state: state, story: story),
+        size: const Size(320, 568));
+    double size() =>
+        t.widget<Text>(find.text('Si chiamava Lilla.')).style!.fontSize!;
+    expect(size(), 24);
+    for (var i = 0; i < 6; i++) {
+      await t.tap(find.byTooltip('Testo più grande'), warnIfMissed: false);
+      await t.pump();
+    }
+    expect(size(), Settings.readingSizes.last);
+    expect(state.settings.readingSize, Settings.readingSizes.length - 1);
+    await t.tap(find.byTooltip('Testo più piccolo'));
+    await t.pump();
+    expect(size(), 34);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('lo schermo resta acceso mentre si legge, ma non per sempre',
+      (t) async {
+    const channel = MethodChannel('storyteller/kiosk');
+    final calls = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (c) async {
+      calls.add(c.method);
+      return true;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
+    await pump(t, () => ReadingScreen(state: state, story: story));
+    expect(calls, ['keepAwake']);
+    await t.pump(ReadingScreen.idle);
+    expect(calls, ['keepAwake', 'letSleep']);
+    await t.tapAt(const Offset(200, 500));
+    expect(calls.last, 'keepAwake');
+    await t.pumpWidget(const SizedBox());
+    expect(calls.last, 'letSleep');
+  });
+
+  testWidgets('il genitore sceglie ascolto, lettura o entrambi', (t) async {
+    await pump(t, () => ParentScreen(state: state));
+    expect(state.settings.mode, StoryMode.both);
+    await t.tap(find.text('Lettura'));
+    await t.pumpAndSettle();
+    expect(state.settings.mode, StoryMode.read);
+    await t.tap(find.text('Ascolto'));
+    await t.pumpAndSettle();
+    expect(state.settings.mode, StoryMode.listen);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('solo ascolto: niente "Leggi"', (t) async {
+    await pump(t, () => StoryScreen(state: state, story: story));
+    await state.settings.setMode(StoryMode.listen);
+    await t.pump();
+    expect(find.text('Ascolta'), findsOneWidget);
+    expect(find.text('Leggi'), findsNothing);
+  });
+
+  testWidgets('solo lettura: niente audio, durata, lettore e sessione',
+      (t) async {
+    await pump(t, () => StoryScreen(state: state, story: story));
+    await state.settings.setMode(StoryMode.read);
+    await state.session.start(SessionKind.stories, 1);
+    await state.log.saveProgress('lucciola', const Duration(seconds: 75),
+        const Duration(seconds: 179));
+    state.session.finished('altra');
+    await t.pump();
+    for (final gone in [
+      'Ascolta', 'Da capo', 'Chiedi a un grande', 'Sessione finita', //
+      'Legge Valeria', 'Già ascoltata',
+    ]) {
+      expect(find.text(gone), findsNothing);
+    }
+    expect(find.text('3–6 anni  ·  Buonanotte'), findsOneWidget);
+    expect(find.text('Già letta'), findsOneWidget);
+    await t.tap(find.text('Leggi'));
+    await t.pumpAndSettle();
+    expect(find.byType(ReadingScreen), findsOneWidget);
+
+    await t.pumpWidget(const SizedBox());
+    await t.pumpWidget(MaterialApp(home: SearchScreen(state: state)));
+    expect(find.text('Da leggere'), findsOneWidget);
+    expect(find.text('Durata'), findsNothing);
+    expect(find.text('Chi legge'), findsNothing);
+    expect(find.text('3 min'), findsNothing);
   });
 
   testWidgets('la ricerca filtra per durata e per preferite', (t) async {

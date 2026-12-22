@@ -74,6 +74,7 @@ void main() {
             'ageMax': 6,
             'duration': 186,
             'abstract': ' Due righe. ',
+            'text': ' Uno.\n\nDue. \n',
           },
           {
             'id': 'sbagliata',
@@ -85,6 +86,7 @@ void main() {
             'ageMax': 4,
             'duration': '3:06',
             'abstract': '',
+            'text': 3,
           },
         ],
       }),
@@ -99,6 +101,7 @@ void main() {
       'ageMax': 6,
       'duration': 186,
       'abstract': 'Due righe.',
+      'text': 'Uno.\n\nDue.',
     });
     expect(entries[1].info.toJson(), isEmpty);
   });

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../theme.dart';
 import '../widgets/hold_to_open.dart';
+import '../widgets/session_info.dart';
 import '../widgets/story_grid.dart';
 import 'parent_screen.dart';
 import 'pin_gate_screen.dart';
@@ -61,17 +62,13 @@ class HomeScreen extends StatelessWidget {
                       ),
                       Positioned(
                         top: 8 + inset.top,
-                        left: 16,
-                        child: IconButton.filled(
+                        left: 8,
+                        // Come il lucchetto: solo l'icona, poco evidente.
+                        child: IconButton(
                           tooltip: 'Cerca una storia',
-                          iconSize: 30,
                           style: IconButton.styleFrom(
                             minimumSize: const Size(56, 56),
-                            backgroundColor: AppColors.card,
-                            foregroundColor: AppColors.accent,
-                            // Si stacca dalle schede che le passano sotto.
-                            elevation: 8,
-                            shadowColor: Colors.black,
+                            foregroundColor: Colors.white24,
                           ),
                           onPressed: () => _openSearch(context),
                           icon: const Icon(Icons.search_rounded),
@@ -87,9 +84,10 @@ class HomeScreen extends StatelessWidget {
                 right: 80,
                 height: 56,
                 child: ListenableBuilder(
-                  listenable: state.session,
+                  listenable:
+                      Listenable.merge([state.session, state.settings]),
                   builder: (context, _) =>
-                      _SessionPill(label: state.session.label),
+                      Center(child: SessionPill(state: state)),
                 ),
               ),
               Positioned(
@@ -98,6 +96,8 @@ class HomeScreen extends StatelessWidget {
                 child: HoldToOpen(
                   onOpen: () => _openParentArea(context),
                   label: 'Area genitori',
+                  hint: 'Tieni premuto il lucchetto per 3 secondi '
+                      'per aprire l’area genitori',
                   child: const Icon(
                     Icons.lock_outline,
                     color: Colors.white24,
@@ -106,38 +106,6 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Quanto resta della sessione; niente se non c'è limite.
-class _SessionPill extends StatelessWidget {
-  const _SessionPill({required this.label});
-
-  final String? label;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = this.label;
-    if (label == null) return const SizedBox.shrink();
-    return IgnorePointer(
-      child: Center(
-        child: Material(
-          color: AppColors.card,
-          elevation: 8,
-          shadowColor: Colors.black,
-          shape: const StadiumBorder(),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16, color: AppColors.text),
-            ),
           ),
         ),
       ),
