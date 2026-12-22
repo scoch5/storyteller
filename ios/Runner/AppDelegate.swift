@@ -1,20 +1,24 @@
 import Flutter
 import UIKit
 
+/// Un solo motore Flutter condiviso fra la finestra del telefono e CarPlay:
+/// CarPlay può avviare l'app senza aprirla sul telefono, e i due schermi
+/// devono vedere le stesse storie e lo stesso player.
+let flutterEngine = FlutterEngine(
+  name: "SharedEngine", project: nil, allowHeadlessExecution: true)
+
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+@objc class AppDelegate: FlutterAppDelegate {
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
-  }
-
-  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
-    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "KioskPlugin") {
+    flutterEngine.run()
+    GeneratedPluginRegistrant.register(with: flutterEngine)
+    if let registrar = flutterEngine.registrar(forPlugin: "KioskPlugin") {
       KioskPlugin.register(with: registrar)
     }
+    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 }
 

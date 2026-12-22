@@ -5,6 +5,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'app_state.dart';
 import 'screens/home_screen.dart';
 import 'screens/pin_setup_screen.dart';
+import 'services/carplay.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -17,6 +18,7 @@ Future<void> main() async {
   // Niente barre di sistema: meno cose da toccare per il bambino.
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   final state = await AppState.load();
+  CarPlayService(state.library, state.player).start();
   runApp(StorytellerApp(state: state));
 }
 

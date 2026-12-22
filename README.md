@@ -50,6 +50,30 @@ L'area genitori mostra se l'Accesso Guidato è attivo. Su un dispositivo **super
 
 **Android: blocco app** (screen pinning). Il pulsante Blocca nell'area genitori fissa lo schermo sull'app. In Impostazioni › Sicurezza › Blocco app attiva "Chiedi PIN prima di sbloccare".
 
+## Apple CarPlay
+
+In auto il telefono ce l'ha l'adulto: sul display compare l'app con l'elenco **Storie** (copertine e titoli delle storie scaricate, senza PIN). Tocchi una storia e si apre la schermata "In riproduzione" di Apple. Funziona solo con le storie già scaricate sul telefono.
+
+Come è fatta:
+- `lib/services/carplay.dart` costruisce l'elenco con [`flutter_carplay`](https://pub.dev/packages/flutter_carplay) e lo aggiorna quando cambiano le storie o la storia in corso.
+- `ios/Runner/AppDelegate.swift` e `SceneDelegate.swift` usano un solo motore Flutter condiviso fra telefono e auto, perché CarPlay può avviare l'app senza aprirla sul telefono.
+- `Info.plist` registra la scena CarPlay (`flutter_carplay.FlutterCarPlaySceneDelegate`).
+- `ios/Runner/CarPlaySimulator.entitlements` contiene il permesso `com.apple.developer.carplay-audio` ed è usato **solo nelle build per il simulatore**. Le build per iPhone restano firmabili anche senza l'approvazione di Apple.
+
+### Provarlo nel simulatore
+
+1. `flutter run` su un simulatore iPhone.
+2. Nel simulatore: menu I/O › External Displays › CarPlay.
+3. Scarica qualche storia dall'area genitori e controlla l'elenco sul display CarPlay.
+
+### Quando è pronto: permesso di Apple
+
+1. Chiedi il permesso CarPlay Audio su https://developer.apple.com/contact/carplay (serve l'account sviluppatore a pagamento).
+2. Quando Apple approva, attiva la capability per l'App ID `net.dueper.storyteller` nel portale sviluppatori.
+3. In `ios/Runner.xcodeproj` sostituisci `CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]` con `CODE_SIGN_ENTITLEMENTS`, così il permesso vale anche per i dispositivi.
+
+Limite attuale: nella schermata "In riproduzione" di CarPlay il tasto "Avanti" non è attivo, perché il player carica una storia alla volta. Si cambia storia dall'elenco.
+
 ## Sviluppo
 
 Flutter è installato in `~/development/flutter`. Aggiungilo al PATH:
@@ -83,9 +107,10 @@ lib/
     story_player.dart    riproduzione (just_audio + just_audio_background)
     settings.dart        URL catalogo, opzioni, PIN (hash con salt)
     kiosk.dart           canale nativo per Accesso Guidato / blocco app
+    carplay.dart         elenco delle storie su Apple CarPlay
   screens/               home, player, area genitori, PIN
   widgets/               tastierino PIN, copertina, pulsante "tieni premuto"
-ios/Runner/AppDelegate.swift      canale nativo iOS (Accesso Guidato)
+ios/Runner/AppDelegate.swift      motore condiviso telefono/CarPlay, canale Accesso Guidato
 android/.../MainActivity.kt       canale nativo Android (startLockTask)
 ```
 
@@ -95,5 +120,7 @@ Material viene dal pacchetto `material_ui`: da Flutter 3.47 `package:flutter/mat
 
 - Timer di spegnimento ("fermati tra 20 minuti").
 - Limite di volume.
+- Android Auto: con il player attuale il modo più semplice è passare da just_audio_background ad audio_service, che espone le storie ad Android Auto come app multimediale.
+- Tasto "Avanti" anche su CarPlay e sulla schermata di blocco.
 - Ripresa dal punto in cui ci si era fermati.
 - Pubblicazione sugli store: categoria Kids (niente link esterni né tracciamento, gate genitori già presente), privacy policy, icona e nome definitivi.
