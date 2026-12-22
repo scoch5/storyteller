@@ -8,14 +8,55 @@ import '../services/listening_log.dart';
 import '../theme.dart';
 import '../widgets/playback_progress.dart';
 import '../widgets/story_cover.dart';
+import 'pin_gate_screen.dart';
 import 'player_screen.dart';
+import 'session_screen.dart';
 
 /// Pagina della storia: di cosa parla, il voto e i pulsanti per ascoltarla.
-class StoryScreen extends StatelessWidget {
+class StoryScreen extends StatefulWidget {
   const StoryScreen({super.key, required this.state, required this.story});
 
   final AppState state;
   final Story story;
+
+  @override
+  State<StoryScreen> createState() => _StoryScreenState();
+}
+
+class _StoryScreenState extends State<StoryScreen> {
+  AppState get state => widget.state;
+
+  /// Con "Avanti" nel player la storia cambia: a fine ascolto si torna alla
+  /// pagina di quella ascoltata per ultima.
+  late Story story = widget.story;
+
+  @override
+  void initState() {
+    super.initState();
+    state.player.addListener(_follow);
+  }
+
+  @override
+  void dispose() {
+    state.player.removeListener(_follow);
+    super.dispose();
+  }
+
+  void _follow() {
+    final current = state.player.current;
+    if (current != null && current != story) setState(() => story = current);
+  }
+
+  /// Sessione finita: PIN e poi una sessione nuova.
+  Future<void> _renewSession() async {
+    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => PinGateScreen(settings: state.settings),
+    ));
+    if (ok != true || !mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => SessionScreen(session: state.session),
+    ));
+  }
 
   void _play(BuildContext context, {Duration from = Duration.zero}) {
     state.player.play(story, from: from);
@@ -27,7 +68,7 @@ class StoryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: state.log,
+      listenable: Listenable.merge([state.log, state.session]),
       builder: (context, _) {
         final note = state.log.of(story.id);
         return Scaffold(
@@ -193,10 +234,11 @@ class StoryScreen extends StatelessWidget {
   /// Sempre visibili in basso, anche con un abstract lungo.
   Widget _playButtons(BuildContext context, StoryNote note) {
     final from = note.position;
+    final allowed = state.session.allows(story.id);
     final bars = MediaQuery.paddingOf(context);
     return Container(
       padding: EdgeInsets.fromLTRB(
-          24 + bars.left, 24, 24 + bars.right, 16 + bars.bottom),
+          24 + bars.left, 40, 24 + bars.right, 16 + bars.bottom),
       // Sfuma: il testo che passa sotto i pulsanti svanisce, senza una fascia.
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -206,7 +248,7 @@ class StoryScreen extends StatelessWidget {
             AppColors.background.withValues(alpha: 0),
             AppColors.background,
           ],
-          stops: const [0, .5],
+          stops: const [0, .22],
         ),
       ),
       child: Align(
@@ -217,6 +259,14 @@ class StoryScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (state.session.label case final label?) ...[
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 16, color: AppColors.text),
+                ),
+                const SizedBox(height: 8),
+              ],
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(64),
@@ -225,14 +275,19 @@ class StoryScreen extends StatelessWidget {
                   textStyle: const TextStyle(
                       fontSize: 22, fontWeight: FontWeight.w700),
                 ),
-                onPressed: () =>
-                    _play(context, from: from ?? Duration.zero),
-                icon: const Icon(Icons.play_arrow_rounded, size: 36),
-                label: Text(from == null
-                    ? 'Ascolta'
-                    : 'Continua da ${formatTime(from)}'),
+                onPressed: allowed
+                    ? () => _play(context, from: from ?? Duration.zero)
+                    : _renewSession,
+                icon: Icon(
+                    allowed ? Icons.play_arrow_rounded : Icons.lock_rounded,
+                    size: allowed ? 36 : 28),
+                label: Text(!allowed
+                    ? 'Chiedi a un grande'
+                    : from == null
+                        ? 'Ascolta'
+                        : 'Continua da ${formatTime(from)}'),
               ),
-              if (from != null) ...[
+              if (from != null && allowed) ...[
                 const SizedBox(height: 8),
                 TextButton.icon(
                   style: TextButton.styleFrom(

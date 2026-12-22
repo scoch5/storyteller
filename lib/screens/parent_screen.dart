@@ -4,8 +4,9 @@ import '../app_state.dart';
 import '../services/library.dart';
 import '../theme.dart';
 import 'pin_setup_screen.dart';
+import 'session_screen.dart';
 
-/// Area genitori: catalogo, blocco dell'app, opzioni di ascolto, PIN.
+/// Area genitori: catalogo, blocco dell'app, sessione di ascolto, PIN.
 class ParentScreen extends StatefulWidget {
   const ParentScreen({super.key, required this.state});
 
@@ -99,7 +100,6 @@ class _ParentScreenState extends State<ParentScreen>
 
   @override
   Widget build(BuildContext context) {
-    final settings = widget.state.settings;
     final library = widget.state.library;
     final kiosk = widget.state.kiosk;
 
@@ -111,6 +111,22 @@ class _ParentScreenState extends State<ParentScreen>
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
         children: [
+          const _Section('Ascolto'),
+          ListenableBuilder(
+            listenable: widget.state.session,
+            builder: (context, _) => ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.hourglass_bottom_rounded,
+                  color: AppColors.accent),
+              title: const Text('Sessione di ascolto'),
+              subtitle: Text(widget.state.session.label ?? 'Nessun limite'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => SessionScreen(session: widget.state.session),
+              )),
+            ),
+          ),
+
           const _Section('Storie'),
           TextField(
             controller: _url,
@@ -167,18 +183,6 @@ class _ParentScreenState extends State<ParentScreen>
           Text(
             kiosk.isIOS ? _iosHelp : _androidHelp,
             style: const TextStyle(color: AppColors.textDim, height: 1.4),
-          ),
-
-          const _Section('Ascolto'),
-          ListenableBuilder(
-            listenable: settings,
-            builder: (context, _) => SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Alla fine passa alla storia successiva'),
-              subtitle: const Text('Spento: a fine storia si torna alla sua pagina'),
-              value: settings.autoplayNext,
-              onChanged: settings.setAutoplayNext,
-            ),
           ),
 
           const _Section('PIN'),

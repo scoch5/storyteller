@@ -83,6 +83,17 @@ class HomeScreen extends StatelessWidget {
               ),
               Positioned(
                 top: 8 + inset.top,
+                left: 80,
+                right: 80,
+                height: 56,
+                child: ListenableBuilder(
+                  listenable: state.session,
+                  builder: (context, _) =>
+                      _SessionPill(label: state.session.label),
+                ),
+              ),
+              Positioned(
+                top: 8 + inset.top,
                 right: 8,
                 child: HoldToOpen(
                   onOpen: () => _openParentArea(context),
@@ -95,6 +106,38 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Quanto resta della sessione; niente se non c'è limite.
+class _SessionPill extends StatelessWidget {
+  const _SessionPill({required this.label});
+
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = this.label;
+    if (label == null) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: Center(
+        child: Material(
+          color: AppColors.card,
+          elevation: 8,
+          shadowColor: Colors.black,
+          shape: const StadiumBorder(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 16, color: AppColors.text),
+            ),
           ),
         ),
       ),

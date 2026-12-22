@@ -11,6 +11,7 @@ import 'package:storyteller/screens/story_screen.dart';
 import 'package:storyteller/services/kiosk.dart';
 import 'package:storyteller/services/library.dart';
 import 'package:storyteller/services/listening_log.dart';
+import 'package:storyteller/services/listening_session.dart';
 import 'package:storyteller/services/settings.dart';
 import 'package:storyteller/services/story_player.dart';
 import 'package:storyteller/widgets/story_grid.dart';
@@ -25,10 +26,14 @@ class FakePlayer extends ChangeNotifier implements StoryPlayer {
   Future<void> play(Story story, {Duration from = Duration.zero}) async {
     current = story;
     starts.add(from);
+    notifyListeners();
   }
 
   @override
-  Future<void> stop() async => current = null;
+  Future<void> stop() async {
+    current = null;
+    notifyListeners();
+  }
 
   @override
   Stream<Never> get stateStream => const Stream.empty();
@@ -86,6 +91,7 @@ void main() {
       settings: Settings(prefs),
       library: FakeLibrary(const [story, other]),
       log: ListeningLog(prefs),
+      session: ListeningSession(prefs),
       player: player,
       kiosk: Kiosk(),
     );
@@ -111,8 +117,7 @@ void main() {
 
     await t.tap(find.text('Continua da 1:15'));
     await t.pumpAndSettle();
-    await player.stop();
-    t.state<NavigatorState>(find.byType(Navigator)).pop();
+    await player.stop(); // da solo torna alla pagina della storia
     await t.pumpAndSettle();
     await t.tap(find.text('Ricomincia da capo'));
     expect(player.starts, [at, Duration.zero]);
@@ -196,6 +201,48 @@ void main() {
     final button = t.getRect(find.text('Ascolta'));
     expect(button.top, greaterThan(700));
     expect(button.bottom, lessThan(844 - 34));
+  });
+
+  testWidgets('finita la storia si torna alla pagina di quella ascoltata',
+      (t) async {
+    await pump(t, () => StoryScreen(state: state, story: story));
+    await t.tap(find.text('Ascolta'));
+    await t.pumpAndSettle();
+    expect(find.byType(StoryScreen), findsNothing);
+    await player.play(other); // "Avanti"
+    await player.stop();
+    await t.pumpAndSettle();
+    expect(find.byType(StoryScreen), findsOneWidget);
+    expect(find.text('Altra'), findsOneWidget);
+  });
+
+  testWidgets('sessione finita: serve il PIN per una nuova', (t) async {
+    await pump(t, () => StoryScreen(state: state, story: story));
+    await state.settings.setPin('1234');
+    await state.session.start(SessionKind.stories, 1);
+    await t.pump();
+    expect(find.text('Ancora 1 storia'), findsOneWidget);
+    state.session.finished('altra');
+    await t.pump();
+    expect(find.text('Sessione finita'), findsOneWidget);
+    expect(find.text('Ascolta'), findsNothing);
+
+    await t.tap(find.text('Chiedi a un grande'));
+    await t.pumpAndSettle();
+    expect(player.starts, isEmpty);
+    expect(find.text('Avvia una nuova sessione'), findsNothing);
+    for (final n in ['1', '2', '3', '4']) {
+      await t.tap(find.text(n));
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+    await t.tap(find.text('2 storie'));
+    await t.pump();
+    await t.tap(find.text('Avvia una nuova sessione'));
+    await t.pumpAndSettle();
+    expect(find.text('Ancora 2 storie'), findsOneWidget);
+    await t.tap(find.text('Ascolta'));
+    expect(player.starts, [Duration.zero]);
   });
 
   testWidgets('la ricerca filtra per durata e per preferite', (t) async {

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'services/kiosk.dart';
 import 'services/library.dart';
 import 'services/listening_log.dart';
+import 'services/listening_session.dart';
 import 'services/settings.dart';
 import 'services/story_player.dart';
 
@@ -13,6 +14,7 @@ class AppState {
     required this.settings,
     required this.library,
     required this.log,
+    required this.session,
     required this.player,
     required this.kiosk,
   });
@@ -20,6 +22,7 @@ class AppState {
   final Settings settings;
   final StoryLibrary library;
   final ListeningLog log;
+  final ListeningSession session;
   final StoryPlayer player;
   final Kiosk kiosk;
 
@@ -27,12 +30,15 @@ class AppState {
     final settings = await Settings.load();
     final library = StoryLibrary(await getApplicationDocumentsDirectory());
     await library.load();
-    final log = ListeningLog(await SharedPreferences.getInstance());
+    final prefs = await SharedPreferences.getInstance();
+    final log = ListeningLog(prefs);
+    final session = ListeningSession(prefs);
     return AppState(
       settings: settings,
       library: library,
       log: log,
-      player: StoryPlayer(library, settings, log),
+      session: session,
+      player: StoryPlayer(library, log, session),
       kiosk: Kiosk(),
     );
   }

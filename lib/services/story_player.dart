@@ -7,24 +7,25 @@ import 'package:just_audio_background/just_audio_background.dart';
 import '../models/story.dart';
 import 'library.dart';
 import 'listening_log.dart';
-import 'settings.dart';
+import 'listening_session.dart';
 
 /// Riproduzione delle storie. Continua anche a schermo spento.
 class StoryPlayer extends ChangeNotifier {
-  StoryPlayer(this._library, this._settings, this._log) {
+  StoryPlayer(this._library, this._log, this._session) {
     _sub = _player.playerStateStream.listen(_onState);
-    // Salvataggio periodico: il punto resta anche se l'app viene chiusa.
-    _saver = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (_player.playing) _saveProgress();
-    });
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
   }
 
   final StoryLibrary _library;
-  final Settings _settings;
   final ListeningLog _log;
+  final ListeningSession _session;
   final AudioPlayer _player = AudioPlayer();
   late final StreamSubscription<PlayerState> _sub;
-  late final Timer _saver;
+  late final Timer _ticker;
+
+  /// Tempo passato dall'ultimo giro di [_tick] in riproduzione.
+  final _clock = Stopwatch();
+  int _ticks = 0;
 
   /// Vero quando il lettore ha davvero caricato [_current]: durante un cambio
   /// di storia la posizione è ancora quella della precedente.
@@ -40,8 +41,10 @@ class StoryPlayer extends ChangeNotifier {
   Duration? get duration => _player.duration;
   bool get playing => _player.playing;
 
-  /// Fa partire la storia, da capo o dal punto [from].
+  /// Fa partire la storia, da capo o dal punto [from]. A sessione finita non
+  /// parte e ferma quella in corso.
   Future<void> play(Story story, {Duration from = Duration.zero}) async {
+    if (!_session.allows(story.id)) return stop();
     _saveProgress();
     _loaded = false;
     _current = story;
@@ -100,6 +103,30 @@ class StoryPlayer extends ChangeNotifier {
     await play(stories[(i + 1) % stories.length]);
   }
 
+  void _tick() {
+    final story = _current;
+    final total = _player.duration;
+    if (!_loaded || !_player.playing || story == null || total == null) {
+      _clock
+        ..stop()
+        ..reset();
+      return;
+    }
+    final time = _clock.elapsed;
+    _clock
+      ..reset()
+      ..start();
+    if (!_session.listened(story.id, time, total - _player.position)) {
+      stop();
+      return;
+    }
+    // Salvataggio periodico: resta tutto anche se l'app viene chiusa.
+    if (++_ticks % 5 == 0) {
+      _saveProgress();
+      if (_session.active) unawaited(_session.save());
+    }
+  }
+
   void _saveProgress() {
     final story = _current;
     final total = _player.duration;
@@ -113,16 +140,13 @@ class StoryPlayer extends ChangeNotifier {
     if (story == null || !_loaded) return;
     _loaded = false;
     unawaited(_log.finished(story.id));
-    if (_settings.autoplayNext && _library.stories.length > 1) {
-      next();
-    } else {
-      stop();
-    }
+    _session.finished(story.id);
+    stop(); // mai avanti da soli: si torna alla pagina della storia
   }
 
   @override
   void dispose() {
-    _saver.cancel();
+    _ticker.cancel();
     _sub.cancel();
     _player.dispose();
     super.dispose();

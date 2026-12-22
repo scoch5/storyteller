@@ -6,9 +6,10 @@ App per far ascoltare storie audio ai bambini in autonomia. Flutter, iOS ora e A
 
 - **Schermata del bambino**: copertine grandi con titolo, durata e segni di voto e ascolto; si tocca e si apre la pagina della storia.
 - **Pagina della storia**: abstract, durata, età, genere, voto (mi piace / non mi piace), "già ascoltata" e pulsante per ascoltare. Se l'ascolto era stato interrotto si può continuare o ricominciare da capo.
-- **Durante l'ascolto**: schermo nero con titolo e lettore in cima, tre pulsanti scuri (Stop, Play/Pausa, Avanti) e linea di avanzamento con tempo trascorso e rimanente (si trascina per andare avanti o indietro; un semplice tocco non fa nulla). Lo schermo si spegne da solo come sempre, l'audio continua.
+- **Durante l'ascolto**: schermo nero con titolo e lettore in cima, tre pulsanti scuri (Stop, Play/Pausa, Avanti) e linea di avanzamento con tempo trascorso e rimanente (si trascina per andare avanti o indietro; un semplice tocco non fa nulla). Lo schermo si spegne da solo come sempre, l'audio continua. A fine storia si torna alla sua pagina: il player non passa mai da solo alla successiva.
 - **Ricerca**: lente in alto a sinistra. Testo libero, più filtri per età, durata, lettore, genere e "Le mie storie" (preferite, da ascoltare, da finire, già ascoltate, non piaciute).
-- **Area genitori**: lucchetto in alto a destra, da tenere premuto 3 secondi (il conto alla rovescia appare al centro, dove il dito non lo copre), poi PIN. Qui si scaricano le storie, si gestisce il blocco dell'app e si cambia il PIN.
+- **Area genitori**: lucchetto in alto a destra, da tenere premuto 3 secondi (il conto alla rovescia appare al centro, dove il dito non lo copre), poi PIN. Qui si scaricano le storie, si avvia una sessione di ascolto, si gestisce il blocco dell'app e si cambia il PIN.
+- **Sessione di ascolto** (facoltativa): il genitore abilita un tot di minuti o di storie; dopo serve il PIN per avviarne un'altra. I minuti contano solo l'ascolto e la storia in corso arriva comunque alla fine. Una storia conta dopo 30 secondi e, se interrotta, si riprende senza contarla di nuovo. Chiudere l'app non azzera la sessione.
 - **Voti e ascolti** restano solo sul dispositivo. Una storia diventa "già ascoltata" quando arriva alla fine; il punto di ripresa si salva ogni 5 secondi e quando ci si ferma.
 - **Offline**: le storie si scaricano una volta e poi si ascoltano senza internet.
 
@@ -92,10 +93,11 @@ lib/
   services/
     library.dart         storie sul dispositivo e sincronizzazione col catalogo
     listening_log.dart   voti, storie già ascoltate, punto di ripresa
+    listening_session.dart  sessione a minuti o a storie
     story_player.dart    riproduzione (just_audio + just_audio_background)
-    settings.dart        URL catalogo, opzioni, PIN (hash con salt)
+    settings.dart        URL catalogo, PIN (hash con salt)
     kiosk.dart           canale nativo per Accesso Guidato / blocco app
-  screens/               home, ricerca, pagina della storia, player, area genitori, PIN
+  screens/               home, ricerca, pagina della storia, player, sessione, area genitori, PIN
   widgets/               tastierino PIN, copertina, pulsante "tieni premuto"
 ios/Runner/AppDelegate.swift      canale nativo iOS (Accesso Guidato)
 android/.../MainActivity.kt       canale nativo Android (startLockTask)
@@ -105,6 +107,5 @@ Material viene dal pacchetto `material_ui`: da Flutter 3.47 `package:flutter/mat
 
 ## Idee per dopo
 
-- Timer di spegnimento ("fermati tra 20 minuti").
 - Limite di volume.
 - Pubblicazione sugli store: categoria Kids (niente link esterni né tracciamento, gate genitori già presente), privacy policy, icona e nome definitivi.

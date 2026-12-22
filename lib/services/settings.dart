@@ -22,17 +22,6 @@ class Settings extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Ascolto ---------------------------------------------------------------
-
-  /// A fine storia passa alla successiva. Spento: a fine storia si torna
-  /// all'elenco (meglio per la nanna).
-  bool get autoplayNext => _prefs.getBool('autoplayNext') ?? false;
-
-  Future<void> setAutoplayNext(bool value) async {
-    await _prefs.setBool('autoplayNext', value);
-    notifyListeners();
-  }
-
   // PIN genitori ----------------------------------------------------------
 
   bool get hasPin => _prefs.getString('pinHash') != null;
